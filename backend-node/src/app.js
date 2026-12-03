@@ -1,0 +1,63 @@
+const express = require('express')
+const cors = require('cors')
+const helmet = require('helmet')
+const cookieParser = require('cookie-parser')
+
+const env = require('./config/env')
+const { apiLimiter } = require('./middleware/rateLimiters')
+const { errorHandler } = require('./middleware/errorHandler')
+
+const healthRoutes = require('./routes/healthRoutes')
+const authRoutes = require('./routes/authRoutes')
+const userRoutes = require('./routes/userRoutes')
+const bookingRoutes = require('./routes/bookingRoutes')
+const contactRoutes = require('./routes/contactRoutes')
+const reviewRoutes = require('./routes/reviewRoutes')
+const packageRoutes = require('./routes/packageRoutes')
+const notificationRoutes = require('./routes/notificationRoutes')
+const paymentRoutes = require('./routes/paymentRoutes')
+
+function createApp() {
+  const app = express()
+
+  app.set('trust proxy', 1)
+  app.use(helmet())
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true)
+        if (env.corsAllowedOrigins.includes(origin)) return callback(null, true)
+        return callback(new Error('CORS_ORIGIN_BLOCKED'))
+      },
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
+    })
+  )
+  app.use(express.json({ limit: '256kb' }))
+  app.use(cookieParser())
+  app.use('/api/v1', apiLimiter)
+
+  app.use('/api/v1/health', healthRoutes)
+  app.use('/api/v1/auth', authRoutes)
+  app.use('/api/v1/users', userRoutes)
+  app.use('/api/v1/bookings', bookingRoutes)
+  app.use('/api/v1/contact', contactRoutes)
+  app.use('/api/v1/reviews', reviewRoutes)
+  app.use('/api/v1/packages', packageRoutes)
+  app.use('/api/v1/notifications', notificationRoutes)
+  app.use('/api/v1/payments', paymentRoutes)
+
+  app.use((_req, res) => {
+    res.status(404).json({
+      success: false,
+      message: 'API route not found.',
+    })
+  })
+
+  app.use(errorHandler)
+
+  return app
+}
+
+module.exports = { createApp }

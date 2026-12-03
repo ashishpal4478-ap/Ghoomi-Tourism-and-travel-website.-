@@ -1,9 +1,11 @@
 'use client'
 import { AtSign, Lock } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { AuthField } from './auth-field'
 import { Checkbox, Divider, EmailButton, FormAlert, FormShell, FormStatus, GoogleButton, PrimaryButton, staggerStyle } from './form-parts'
+import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
 import { emailError } from './validation'
 import { authApi } from '@/services/auth-api'
@@ -17,6 +19,8 @@ function validate(values: Values) {
 }
 
 export function LoginForm({ active, onSwitch, className }: { active: boolean; onSwitch: () => void; className?: string }) {
+  const router = useRouter()
+  const { showToast } = useToast()
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -29,21 +33,34 @@ export function LoginForm({ active, onSwitch, className }: { active: boolean; on
     const element = event.currentTarget
     setStatus(null)
     if (!form.submit()) {
+      showToast({ type: 'error', title: 'Check your details', message: 'Please enter a valid email and password.' })
       requestAnimationFrame(() => element.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus())
       return
     }
     setPending(true)
     setError(null)
     try {
-      await authApi.login({ email: form.values.email.trim().toLowerCase(), password: form.values.password, rememberMe: Boolean(element.querySelector<HTMLInputElement>('[name="remember"]')?.checked) })
-      setStatus('Sign in confirmed by the authentication service. Your dashboard will be available after it is built.')
-    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to sign in.') }
+      const response = await authApi.login({ email: form.values.email.trim().toLowerCase(), password: form.values.password, rememberMe: Boolean(element.querySelector<HTMLInputElement>('[name="remember"]')?.checked) })
+      const msg = response.message || 'Login successful!'
+      setStatus(msg)
+      showToast({ type: 'success', title: 'Welcome back', message: msg })
+      router.push('/profile')
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Unable to sign in.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Login failed', message: msg })
+    }
     finally { setPending(false) }
   }
   const handleGoogle = async () => {
     setPending(true); setError(null)
     try { await authApi.startGoogleAuth() }
-    catch (e) { setError(e instanceof Error ? e.message : 'Google authentication is unavailable.'); setPending(false) }
+    catch (e) {
+      const msg = e instanceof Error ? e.message : 'Google authentication is unavailable.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Google Sign-In', message: msg })
+      setPending(false)
+    }
   }
   return (
     <FormShell active={active} className={className}>

@@ -2,6 +2,7 @@
 'use client'
 
 import { Building2, Lock, Mail, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useId, useState, type CSSProperties, type FormEvent } from 'react'
 import { AuthField } from './auth-field'
 import { CATEGORIES, CategoryPicker, type CategoryId } from './category-picker'
@@ -18,6 +19,7 @@ import {
 } from './form-parts'
 import { PasswordStrength } from './password-strength'
 import { RoleSelector, type Role } from './role-selector'
+import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
 import { emailError, passwordError } from './validation'
 import { authApi } from '@/services/auth-api'
@@ -71,6 +73,8 @@ export function SignupForm({
   onSwitch: () => void
   className?: string
 }) {
+  const router = useRouter()
+  const { showToast } = useToast()
   const [role, setRole] = useState<Role>('user')
   const [adminStep, setAdminStep] = useState<AdminStep>('category')
   const [slideDirection, setSlideDirection] = useState<SlideDirection>('forward')
@@ -152,11 +156,14 @@ export function SignupForm({
     setStatus(null)
 
     if (isAdmin && (adminStep !== 'business' || !selectedCategory)) {
-      setError('Please choose a business category before registering.')
+      const msg = 'Please choose a business category before registering.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Missing step', message: msg })
       return
     }
 
     if (!form.submit()) {
+      showToast({ type: 'error', title: 'Check your details', message: 'Invalid information. Please check your details.' })
       if (isAdmin) {
         setSlideDirection('back')
         setAdminStep('account')
@@ -168,7 +175,9 @@ export function SignupForm({
       isAdmin &&
       (!businessName.trim() || !businessType.trim() || !businessCity.trim())
     ) {
-      setError('Please complete all business details.')
+      const msg = 'Please complete all business details.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Incomplete form', message: msg })
       return
     }
 
@@ -177,7 +186,7 @@ export function SignupForm({
     try {
       // Business registration creates a partner application.
       // It does not grant privileged administrator permissions.
-      await authApi.register({
+      const response = await authApi.register({
         name: form.values.name.trim(),
         email: form.values.email.trim().toLowerCase(),
         phone: `+91${form.values.phone.trim()}`,
@@ -196,13 +205,14 @@ export function SignupForm({
           : {}),
       })
 
-      setStatus(
-        isAdmin
-          ? 'Your business application was accepted by the server for review. No admin access has been granted.'
-          : 'Your account registration was accepted by the server.'
-      )
+      const msg = response.message || 'Registration successful!'
+      setStatus(msg)
+      showToast({ type: 'success', title: 'Account created', message: msg })
+      router.push('/profile')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to create account.')
+      const msg = e instanceof Error ? e.message : 'Unable to create account.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Registration failed', message: msg })
     } finally {
       setPending(false)
     }
@@ -217,11 +227,12 @@ export function SignupForm({
     try {
       await authApi.startGoogleAuth()
     } catch (e) {
-      setError(
+      const msg =
         e instanceof Error
           ? e.message
           : 'Google authentication is unavailable.'
-      )
+      setError(msg)
+      showToast({ type: 'error', title: 'Google Sign-In', message: msg })
       setPending(false)
     }
   }
@@ -452,7 +463,7 @@ export function SignupForm({
               <div className="stagger-item" style={s(10)}>
                 <EmailButton
                   onClick={() => {
-                    setError('Email registration has not been configured yet.')
+                    document.querySelector<HTMLInputElement>('input[name="email"]')?.focus()
                   }}
                 />
               </div>

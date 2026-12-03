@@ -41,6 +41,10 @@ The 53-page master lists **React/Next.js**, **Java Spring Boot**, **MySQL/Postgr
 
 The user explicitly changed the database from PostgreSQL to **MySQL**. Treat this as a binding project requirement for new work. Use **MySQL 8.4 LTS + InnoDB** as the proposed server baseline (actual provider/version remains to be verified), `CHAR(36)` UUID strings generated application-side, UTC `DATETIME(6)`, MySQL `JSON`, `CHECK`, foreign keys, and versioned Flyway migrations. Do **not** claim migrations were executed or existing project data converted; audit the real repository and any existing database first.
 
+### Database decision update — 2026-12-03
+
+The user explicitly authorized migrating the backend to **Node.js + Express.js + Mongoose** with **MongoDB Atlas** (`ghoomicluster.kd0vjjv.mongodb.net`, database `ghoomi_db`), while preserving a full backup of the earlier Java Spring Boot + MySQL skeleton (`backend/` and `backups/backend-java-mysql-2026-12-03/`) until live Atlas testing is completed.
+
 ## 5. Source hierarchy and interpretation
 
 1. **Latest primary source:** `reference/Ghoomi_Working_Platform_Master.pdf`, 53 pages, *COMPLETE PRODUCT VISION, FUNCTIONAL REQUIREMENTS & THREE-PART DEVELOPMENT ROADMAP*. It defines 95 topical sections and 55 initial-release page/module entries; those entries need not all become separate URL routes.

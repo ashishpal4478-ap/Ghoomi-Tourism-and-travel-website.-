@@ -3,9 +3,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { RecoveryShell } from '@/components/auth/recovery-shell'
 import { RecoveryInput, RecoveryButton, RecoveryFeedback } from '@/components/auth/recovery-controls'
+import { useToast } from '@/components/ghoomi/toast-provider'
 import { authApi } from '@/services/auth-api'
 export default function VerifyOtpPage() {
   const router = useRouter()
+  const { showToast } = useToast()
   const [email, setEmail] = useState('')
   const [otp, setOtp] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -21,14 +23,29 @@ export default function VerifyOtpPage() {
   }, [resendUntil])
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setError(null); setMessage(null)
-    if (!email) { setError('Start with the Forgot Password form to request a code.'); return }
-    if (!/^\d{6}$/.test(otp)) { setError('Enter the six-digit OTP.'); return }
+    if (!email) {
+      const msg = 'Start with the Forgot Password form to request a code.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Missing email', message: msg })
+      return
+    }
+    if (!/^\d{6}$/.test(otp)) {
+      const msg = 'Enter the six-digit OTP.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Invalid OTP', message: msg })
+      return
+    }
     setPending(true)
     try {
       // Backend verifies OTP and MUST issue a short-lived HttpOnly reset grant cookie.
-      await authApi.verifyOtp(email, otp)
+      const res = await authApi.verifyOtp(email, otp)
+      showToast({ type: 'success', title: 'Verified', message: res.message || 'OTP verified successfully.' })
       router.push('/reset-password')
-    } catch (err) { setError(err instanceof Error ? err.message : 'OTP verification failed.') }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'OTP verification failed.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Verification failed', message: msg })
+    }
     finally { setPending(false) }
   }
   const resend = async () => {
@@ -38,12 +55,18 @@ export default function VerifyOtpPage() {
       const result = await authApi.forgotPassword(email)
       const sec = Number.isFinite(result.retryAfterSeconds) ? Math.max(0, Number(result.retryAfterSeconds)) : 60
       setResendUntil(Date.now() + sec * 1000)
-      setMessage('The server accepted your OTP resend request. Check your email if it is eligible.')
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to resend OTP.') }
+      const msg = result.message || 'The server accepted your OTP resend request. Check your email if it is eligible.'
+      setMessage(msg)
+      showToast({ type: 'success', title: 'OTP Resent', message: msg })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to resend OTP.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Resend failed', message: msg })
+    }
     finally { setPending(false) }
   }
   return <RecoveryShell title="Verify your email" subtitle="Enter the six-digit code from your email. The code is validated by the server, not this page.">
-    <form onSubmit={submit} className="space-y-5">
+    <form noValidate onSubmit={submit} className="space-y-5">
       <p className="text-xs text-muted-foreground">{email ? `Verification requested for ${email}` : 'No password reset request found in this browser tab.'}</p>
       <RecoveryInput label="Six-digit OTP" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0,6))} placeholder="Enter code" />
       <RecoveryFeedback error={error} message={message} />
