@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1440 300"
+     preserveAspectRatio="none">
+
+  <path
+    d="M0 180 L160 80 L320 160
+       L500 20 L720 180 L920 50
+       L1160 155 L1440 70 V300 H0 Z"
+    fill="#24577e"/>
+
+  <path
+    d="M0 220 L240 140 L440 210
+       L680 100 L900 220 L1180 120
+       L1440 190 V300 H0 Z"
+    fill="#123e60"/>
+
+  <path
+    d="M0 270 Q300 200 600 265
+       T1200 240 T1440 220
+       V300 H0 Z"
+    fill="#082b4c"/>
+
+</svg>
