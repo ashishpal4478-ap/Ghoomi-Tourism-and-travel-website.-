@@ -1,4 +1,3 @@
-
 'use client'
 
 import { Building2, Lock, Mail, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
@@ -23,6 +22,7 @@ import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
 import { emailError, passwordError } from './validation'
 import { authApi } from '@/services/auth-api'
+import { useGoogleAuth } from './use-google-auth'
 
 const FIELDS = ['name', 'email', 'phone', 'password', 'confirm'] as const
 type Values = Record<(typeof FIELDS)[number], string>
@@ -195,13 +195,13 @@ export function SignupForm({
 
         ...(isAdmin
           ? {
-              businessCategories: categories,
-              businessDetails: {
-                businessName: businessName.trim(),
-                businessType: businessType.trim(),
-                city: businessCity.trim(),
-              },
-            }
+            businessCategories: categories,
+            businessDetails: {
+              businessName: businessName.trim(),
+              businessType: businessType.trim(),
+              city: businessCity.trim(),
+            },
+          }
           : {}),
       })
 
@@ -218,23 +218,17 @@ export function SignupForm({
     }
   }
 
+  const startGooglePopup = useGoogleAuth({ active, pending, setPending, setError, setStatus })
+
   const handleGoogle = async () => {
     if (pending) return
-
-    setPending(true)
-    setError(null)
-
-    try {
-      await authApi.startGoogleAuth()
-    } catch (e) {
-      const msg =
-        e instanceof Error
-          ? e.message
-          : 'Google authentication is unavailable.'
+    if (isAdmin) {
+      const msg = 'Please complete the business registration form to apply for a partnership.'
       setError(msg)
-      showToast({ type: 'error', title: 'Google Sign-In', message: msg })
-      setPending(false)
+      showToast({ type: 'error', title: 'Business registration', message: msg })
+      return
     }
+    await startGooglePopup()
   }
 
   return (
@@ -314,16 +308,16 @@ export function SignupForm({
                 className="stagger-item"
                 style={s(4)}
                 {...form.field('email')}
-  type="email"
-  label="Email Address"
-  icon={Mail}
-  autoComplete="email"
-  required
-/>
-<AuthField
-  className="stagger-item"
-  style={s(5)}
-  {...form.field('phone')}
+                type="email"
+                label="Email Address"
+                icon={Mail}
+                autoComplete="email"
+                required
+              />
+              <AuthField
+                className="stagger-item"
+                style={s(5)}
+                {...form.field('phone')}
                 type="tel"
                 label="Phone Number"
                 icon={Phone}
