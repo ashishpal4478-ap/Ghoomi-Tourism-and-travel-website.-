@@ -1,6 +1,6 @@
 'use client'
 
-import { AtSign, Lock } from 'lucide-react'
+import { UserRound, Lock } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
@@ -18,19 +18,23 @@ import {
 } from './form-parts'
 import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
-import { emailError } from './validation'
+import { loginIdentifierError, normalizeLoginIdentifier } from './validation'
 import { authApi } from '@/services/auth-api'
 import { EmailLoginModal } from './email-login-modal'
 import { useGoogleAuth } from './use-google-auth'
 
-const FIELDS = ['email', 'password'] as const
+const FIELDS = ['identifier', 'password'] as const
 
 type Values = Record<(typeof FIELDS)[number], string>
 
+// =========================================
+// USERNAME AND MOBILE NUMBER VALIDATION
+// =========================================
+
 function validate(values: Values) {
   const errors: Partial<Values> = {}
-
-  errors.email = emailError(values.email)
+  const message = loginIdentifierError(values.identifier)
+  if (message) errors.identifier = message
 
   if (!values.password) {
     errors.password = 'Password is required'
@@ -63,10 +67,10 @@ export function LoginForm({
 
   const s = (i: number) => staggerStyle(i, 1)
 
-  const email = form.field('email')
+  const identifierField = form.field('identifier')
 
   // =========================================
-  // EXISTING EMAIL AND PASSWORD LOGIN
+  // USERNAME OR MOBILE PASSWORD LOGIN
   // =========================================
 
   const handleSubmit = async (
@@ -84,7 +88,8 @@ export function LoginForm({
       showToast({
         type: 'error',
         title: 'Check your details',
-        message: 'Please enter a valid email and password.'
+        message:
+          'Please enter valid login details and password.'
       })
 
       requestAnimationFrame(() =>
@@ -102,8 +107,8 @@ export function LoginForm({
     setError(null)
 
     try {
-      const response = await authApi.login({
-        email: form.values.email.trim().toLowerCase(),
+      const response = await authApi.loginWithIdentifier({
+        identifier: normalizeLoginIdentifier(form.values.identifier),
         password: form.values.password,
         rememberMe: Boolean(
           element.querySelector<HTMLInputElement>(
@@ -144,156 +149,283 @@ export function LoginForm({
   }
 
   // =========================================
-  // NEW: OFFICIAL GOOGLE AUTHENTICATION POPUP
+  // GOOGLE AUTHENTICATION POPUP
   // =========================================
 
-  const handleGoogle = useGoogleAuth({ active, pending, setPending, setError, setStatus })
+  const handleGoogle = useGoogleAuth({
+    active,
+    pending,
+    setPending,
+    setError,
+    setStatus
+  })
 
   // =========================================
-  // EXISTING LOGIN PAGE UI
+  // UPDATED LOGIN PAGE UI
   // =========================================
 
   return (
-    <FormShell active={active} className={className}>
+    <FormShell
+      active={active}
+      className={className}
+      sizeVariant="large"
+    >
 
-      <div className="mb-8 flex flex-col gap-2">
+      {/* GLASS LOGIN CONTAINER */}
 
-        <h2
-          className="stagger-item font-display text-3xl font-bold text-foreground"
-          style={s(0)}
+      <div
+        className="
+    ghoomi-login-glass
+    relative
+    w-full
+    rounded-[22px]
+    border
+    border-slate-300/60
+    bg-gradient-to-br
+    from-white/75
+    via-slate-50/40
+    to-blue-50/30
+    p-5
+    sm:p-6
+    backdrop-blur-2xl
+    shadow-[0_8px_32px_rgba(15,23,42,0.08),inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_3px_rgba(148,163,184,0.12)]
+  "
+      >
+
+        {/* WELCOME HEADING */}
+
+        <div className="mb-5 flex flex-col gap-1.5">
+
+          <h2
+            className="
+              stagger-item
+              font-display
+              text-[28px]
+              font-bold
+              leading-tight
+              tracking-tight
+              text-foreground
+            "
+            style={s(0)}
+          >
+            Welcome back
+          </h2>
+
+          <p
+            className="
+              stagger-item
+              text-sm
+              leading-relaxed
+              text-muted-foreground
+            "
+            style={s(1)}
+          >
+            Continue your journey with Ghoomi.
+          </p>
+
+        </div>
+
+        {/* LOGIN FORM */}
+
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-4"
         >
-          Welcome back
-        </h2>
+
+          {/* USERNAME OR MOBILE NUMBER */}
+
+          <AuthField
+            className="stagger-item"
+            style={s(2)}
+            {...identifierField}
+            invalid={Boolean(error)}
+            type="text"
+            label="Username or Mobile Number"
+            autoCapitalize="none"
+            spellCheck={false}
+            sizeVariant="large"
+            icon={UserRound}
+            autoComplete="username"
+            required
+          />
+
+          {/* PASSWORD FIELD */}
+
+          <div
+            className="stagger-item flex flex-col"
+            style={s(3)}
+          >
+
+            <AuthField
+              {...form.field('password')}
+              invalid={Boolean(error)}
+              type="password"
+              label="Password"
+              sizeVariant="large"
+              icon={Lock}
+              autoComplete="current-password"
+            />
+
+            {/* REMEMBER ME AND FORGOT PASSWORD */}
+
+            <div
+              className="
+                mt-3
+                flex
+                flex-wrap
+                items-center
+                justify-between
+                gap-3
+              "
+            >
+
+              <div
+                className="
+                  text-sm
+                  [&_label]:text-sm
+                "
+              >
+                <Checkbox
+                  name="remember"
+                  label="Remember me"
+                  sizeVariant="large"
+                />
+              </div>
+
+              <Link
+                href="/forgot-password"
+                className="
+                  text-sm
+                  font-medium
+                  text-primary
+                  transition-colors
+                  hover:underline
+                  underline-offset-4
+                "
+              >
+                Forgot password?
+              </Link>
+
+            </div>
+
+            <FormAlert message={error} sizeVariant="large" />
+
+          </div>
+
+          {/* AUTHENTICATION BUTTONS */}
+
+          <div className="mt-1 flex flex-col gap-2.5">
+
+            {/* LOGIN BUTTON */}
+
+            <div
+              className="
+                stagger-item
+              "
+              style={s(4)}
+            >
+
+              <PrimaryButton loading={pending} sizeVariant="large">
+                Login
+              </PrimaryButton>
+
+            </div>
+
+            {/* DIVIDER */}
+
+            <div
+              className="stagger-item"
+              style={s(5)}
+            >
+              <Divider sizeVariant="large" />
+            </div>
+
+            {/* CONTINUE WITH GMAIL */}
+
+            <div
+              className="
+                stagger-item
+              "
+              style={s(6)}
+            >
+
+              <GoogleButton
+                disabled={pending}
+                onClick={handleGoogle}
+                sizeVariant="large"
+              />
+
+            </div>
+
+            {/* CONTINUE WITH EMAIL */}
+
+            <div
+              className="
+                stagger-item
+              "
+              style={s(7)}
+            >
+
+              <EmailButton
+                disabled={pending}
+                sizeVariant="large"
+                onClick={() => {
+                  if (pending) return
+
+                  setError(null)
+                  setStatus(null)
+                  setEmailModalOpen(true)
+                }}
+              />
+
+            </div>
+
+          </div>
+
+          <FormStatus message={status} sizeVariant="large" />
+
+        </form>
+
+        {/* CREATE ACCOUNT */}
 
         <p
-          className="stagger-item text-sm text-muted-foreground"
-          style={s(1)}
+          className="
+            stagger-item
+            mt-3
+            text-center
+            text-sm
+            leading-relaxed
+            text-muted-foreground
+          "
+          style={s(8)}
         >
-          Continue your journey with Ghoomi.
+
+          {"Don't have an account? "}
+
+          <button
+            type="button"
+            onClick={onSwitch}
+            className="
+              font-semibold
+              text-primary
+              underline-offset-4
+              hover:underline
+              focus-visible:underline
+            "
+          >
+            Create an account
+          </button>
+
         </p>
 
       </div>
 
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-5"
-      >
-
-        <AuthField
-          className="stagger-item"
-          style={s(2)}
-          {...email}
-          invalid={Boolean(error)}
-          type="email"
-          label="Email Address"
-          icon={AtSign}
-          autoComplete="email"
-          required
-        />
-
-        <div
-          className="stagger-item flex flex-col"
-          style={s(3)}
-        >
-
-          <AuthField
-            {...form.field('password')}
-            invalid={Boolean(error)}
-            type="password"
-            label="Password"
-            icon={Lock}
-            autoComplete="current-password"
-          />
-
-          <div className="mt-3 flex items-center justify-between">
-
-            <Checkbox
-              name="remember"
-              label="Remember me"
-            />
-
-            <Link
-              href="/forgot-password"
-              className="text-xs text-muted-foreground transition-colors hover:text-primary"
-            >
-              Forgot password?
-            </Link>
-
-          </div>
-
-          <FormAlert message={error} />
-
-        </div>
-
-        <div className="mt-1 flex flex-col gap-3">
-
-          <div
-            className="stagger-item"
-            style={s(4)}
-          >
-            <PrimaryButton loading={pending}>
-              Login
-            </PrimaryButton>
-          </div>
-
-          <div
-            className="stagger-item"
-            style={s(5)}
-          >
-            <Divider />
-          </div>
-
-          <div
-            className="stagger-item"
-            style={s(6)}
-          >
-            <GoogleButton
-              disabled={pending}
-              onClick={handleGoogle}
-            />
-          </div>
-
-          <div
-            className="stagger-item"
-            style={s(7)}
-          >
-            <EmailButton
-              onClick={() => {
-                if (pending) return
-
-                setError(null)
-                setStatus(null)
-                setEmailModalOpen(true)
-              }}
-            />
-          </div>
-
-        </div>
-
-        <FormStatus message={status} />
-
-      </form>
-
-      <p
-        className="stagger-item mt-2 text-center text-sm text-muted-foreground"
-        style={s(8)}
-      >
-        {"Don't have an account? "}
-
-        <button
-          type="button"
-          onClick={onSwitch}
-          className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:underline"
-        >
-          Create an account
-        </button>
-
-      </p>
+      {/* EXISTING EMAIL OTP POPUP */}
 
       {active && emailModalOpen && (
         <EmailLoginModal
-          initialEmail={form.values.email}
+          initialEmail=""
           onClose={() => setEmailModalOpen(false)}
           onSuccess={() => {
             setEmailModalOpen(false)

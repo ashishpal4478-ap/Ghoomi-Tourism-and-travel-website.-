@@ -61,6 +61,7 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground font-sans;
   }
@@ -82,9 +83,11 @@
   transition: clip-path var(--auth-duration) var(--auth-ease);
   will-change: clip-path;
 }
+
 .brand-clip[data-mode='login'] {
   clip-path: polygon(0 0, calc(54% + var(--e)) 0, calc(42% + var(--e)) 100%, 0 100%);
 }
+
 .brand-clip[data-mode='signup'] {
   clip-path: polygon(calc(46% - var(--e)) 0, 100% 0, 100% 100%, calc(58% - var(--e)) 100%);
 }
@@ -99,6 +102,7 @@
   will-change: transform;
   backface-visibility: hidden;
 }
+
 .brand-media[data-mode='signup'] {
   transform: translate3d(18.5%, 0, 0);
 }
@@ -115,15 +119,18 @@
     opacity 320ms ease,
     transform 480ms var(--auth-ease-out);
 }
+
 .collapsible[data-open='false'],
 .admin-reveal[data-open='false'] {
   grid-template-rows: 0fr;
   opacity: 0;
   transform: translate3d(0, -4px, 0);
 }
+
 .admin-reveal {
   animation: auth-reveal 520ms var(--auth-ease) backwards;
 }
+
 .admin-reveal .category-card {
   animation: auth-rise 460ms var(--auth-ease-out) backwards;
   animation-delay: calc(140ms + var(--i, 0) * 80ms);
@@ -139,6 +146,7 @@
     opacity 220ms ease,
     transform 280ms var(--auth-ease-out);
 }
+
 .field-message[data-show='true'] {
   grid-template-rows: 1fr;
   opacity: 1;
@@ -161,9 +169,11 @@
 .brand-intro:where(.md\:hidden) {
   animation: auth-media-in 1100ms var(--auth-ease-out) backwards;
 }
+
 .auth-intro .brand-edge {
   animation: auth-fade 900ms ease backwards;
 }
+
 .auth-intro .stagger-group[data-active='true'] .stagger-item {
   animation: auth-rise 640ms var(--auth-ease-out) backwards;
   animation-delay: calc(220ms + var(--i, 0) * 60ms);
@@ -175,28 +185,33 @@
     opacity: 0;
   }
 }
+
 @keyframes auth-rise {
   from {
     opacity: 0;
     transform: translate3d(0, 14px, 0);
   }
 }
+
 @keyframes auth-swap {
   from {
     opacity: 0;
     transform: translate3d(calc(var(--dir, 1) * 16px), 0, 0);
   }
 }
+
 @keyframes auth-float {
   50% {
     transform: translate3d(0, -6px, 0);
   }
 }
+
 @keyframes auth-fade {
   from {
     opacity: 0;
   }
 }
+
 @keyframes auth-media-in {
   from {
     opacity: 0;
@@ -216,9 +231,11 @@
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
+
 .stagger-group[data-active='false'] {
   pointer-events: none;
 }
+
 .stagger-group[data-active='false'] .stagger-item {
   opacity: 0;
   transform: translate3d(calc(var(--dir, 1) * 28px), 0, 0);
@@ -237,6 +254,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .brand-clip,
   .brand-media,
   .collapsible,
@@ -244,6 +262,7 @@
   .field-message {
     transition-duration: 0.01ms;
   }
+
   .admin-reveal,
   .admin-reveal .category-card,
   .mode-swap,
@@ -254,9 +273,11 @@
   .auth-intro .stagger-group[data-active='true'] .stagger-item {
     animation: none;
   }
+
   .route-pin {
     display: none;
   }
+
   .stagger-item,
   .stagger-group[data-active='false'] .stagger-item {
     transition: opacity 200ms ease;
@@ -266,9 +287,25 @@
 }
 
 /* Authentication logo and recovery pages — uses the approved GHOOMI artwork. */
-.brand-logo { height: auto; width: min(220px, 100%); filter: drop-shadow(0 1px 5px rgb(0 0 0 / 0.09)); }
-.recovery-input { width: 100%; border: 1px solid var(--border); border-radius: 0.75rem; padding: 0.75rem 0.9rem; outline: none; background: white; }
-.recovery-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgb(37 99 235 / 0.10); }
+.brand-logo {
+  height: auto;
+  width: min(220px, 100%);
+  filter: drop-shadow(0 1px 5px rgb(0 0 0 / 0.09));
+}
+
+.recovery-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  outline: none;
+  background: white;
+}
+
+.recovery-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.10);
+}
 
 
 /* ========================================
@@ -306,15 +343,15 @@
 /* Compact layout for shorter laptops */
 @media (min-width: 768px) and (max-height: 850px) {
 
-  .ghoomi-auth-form > div > div.mb-8 {
+  .ghoomi-auth-form>div>div.mb-8 {
     margin-bottom: 12px;
   }
 
-  .ghoomi-auth-form > div > div.mb-5 {
+  .ghoomi-auth-form>div>div.mb-5 {
     margin-bottom: 10px;
   }
 
-  .ghoomi-auth-form > div > div.mb-3 {
+  .ghoomi-auth-form>div>div.mb-3 {
     margin-bottom: 8px;
   }
 
@@ -351,7 +388,7 @@
     height: 44px;
   }
 
-  .ghoomi-auth-form > div > p.mt-2 {
+  .ghoomi-auth-form>div>p.mt-2 {
     margin-top: 4px;
   }
 }
@@ -376,6 +413,7 @@
     overflow: visible;
   }
 }
+
 /* Hide the browser's built-in password reveal icon.
    Keep the custom GHOOMI show/hide button. */
 
@@ -383,11 +421,11 @@ input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear {
   display: none;
 }
+
 /* GHOOMI recovery screen entrance */
 
 .recovery-enter {
-  animation: auth-rise 480ms
-    var(--auth-ease-out, ease-out) 220ms both;
+  animation: auth-rise 480ms var(--auth-ease-out, ease-out) 220ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -395,16 +433,17 @@ input[type="password"]::-ms-clear {
     animation: none;
   }
 }
+
 /* GHOOMI: Prevent inactive authentication forms
    from overlapping the active page */
 
 @media (min-width: 768px) {
-  .ghoomi-auth-grid > .stagger-group[data-active="false"] {
+  .ghoomi-auth-grid>.stagger-group[data-active="false"] {
     visibility: hidden;
     transition: visibility 0s linear 320ms;
   }
 
-  .ghoomi-auth-grid > .stagger-group[data-active="true"] {
+  .ghoomi-auth-grid>.stagger-group[data-active="true"] {
     visibility: visible;
   }
 }
@@ -416,6 +455,7 @@ input[type="password"]::-ms-clear {
     opacity: 0;
     transform: translate3d(36px, 0, 0);
   }
+
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
@@ -427,6 +467,7 @@ input[type="password"]::-ms-clear {
     opacity: 0;
     transform: translate3d(-36px, 0, 0);
   }
+
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
@@ -434,19 +475,73 @@ input[type="password"]::-ms-clear {
 }
 
 .admin-step-forward {
-  animation: ghoomi-admin-slide-forward 380ms
-    cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ghoomi-admin-slide-forward 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .admin-step-back {
-  animation: ghoomi-admin-slide-back 380ms
-    cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ghoomi-admin-slide-back 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .admin-step-forward,
   .admin-step-back {
     animation: none;
   }
 }
-  
+
+/* ==========================================
+   GHOOMI LOGIN GLASS ANIMATION SYNC
+========================================== */
+
+/* Glass container entrance */
+
+.ghoomi-login-glass {
+  opacity: 1;
+  visibility: visible;
+
+  transition:
+    opacity 480ms var(--auth-ease-out),
+    visibility 0s linear;
+
+  transition-delay: 380ms, 0s;
+}
+
+
+/* Login form becomes inactive */
+
+.ghoomi-auth-form[data-active='false'] .ghoomi-login-glass {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    opacity 240ms ease-out,
+    visibility 0s linear 240ms;
+
+  transition-delay: 0s, 240ms;
+}
+
+
+/* Initial page-load animation */
+
+.auth-intro .ghoomi-auth-form[data-active='true'] .ghoomi-login-glass {
+  animation: auth-fade 640ms var(--auth-ease-out) 220ms backwards;
+}
+
+
+/* Accessibility: reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .ghoomi-login-glass,
+  .ghoomi-auth-form[data-active='false'] .ghoomi-login-glass {
+    transition: none;
+    animation: none;
+  }
+
+  .auth-intro .ghoomi-auth-form[data-active='true'] .ghoomi-login-glass {
+    animation: none;
+  }
+
+}

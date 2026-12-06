@@ -1,30 +1,26 @@
 'use client'
 
-import { Building2, Lock, Mail, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
+import { Building2, IdCard, Lock, Mail, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useId, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react'
 import { AuthField } from './auth-field'
 import { CATEGORIES, CategoryPicker, type CategoryId } from './category-picker'
 import {
-  Collapsible,
-  Divider,
-  EmailButton,
   FormAlert,
   FormShell,
   FormStatus,
-  GoogleButton,
   PrimaryButton,
   staggerStyle,
 } from './form-parts'
-import { PasswordStrength } from './password-strength'
 import { RoleSelector, type Role } from './role-selector'
 import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
-import { emailError, passwordError } from './validation'
-import { authApi } from '@/services/auth-api'
-import { useGoogleAuth } from './use-google-auth'
+import { emailError, passwordError, usernameError, phoneError, normalizeUsername, normalizeMobileNumber } from './validation'
+import { authApi, AuthApiError, isUsernameAuthEnabled, type UsernameRegistrationInput } from '@/services/auth-api'
 
-const FIELDS = ['name', 'email', 'phone', 'password', 'confirm'] as const
+type Availability = { username: string; status: 'checking' | 'available' | 'taken' | 'unavailable' }
+
+const FIELDS = ['name', 'username', 'email', 'phone', 'password', 'confirm'] as const
 type Values = Record<(typeof FIELDS)[number], string>
 type AdminStep = 'category' | 'account' | 'business'
 type SlideDirection = 'forward' | 'back'
@@ -34,13 +30,9 @@ function validate(values: Values) {
 
   if (!values.name.trim()) errors.name = 'Name is required'
 
+  errors.username = usernameError(values.username)
   errors.email = emailError(values.email)
-
-  const phone = values.phone.trim()
-  if (!phone) errors.phone = 'Phone number is required'
-  else if (!/^[6-9]\d{9}$/.test(phone)) {
-    errors.phone = 'Enter a valid 10-digit phone number'
-  }
+  errors.phone = phoneError(values.phone)
 
   errors.password = passwordError(values.password)
 
@@ -84,7 +76,6 @@ export function SignupForm({
   const [businessType, setBusinessType] = useState('')
   const [businessCity, setBusinessCity] = useState('')
 
-  const [passwordFocused, setPasswordFocused] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -94,7 +85,52 @@ export function SignupForm({
     setError(null)
   })
 
-  const strengthId = useId()
+  const [availability, setAvailability] = useState<Availability | null>(null)
+  const usernameAuthEnabled = isUsernameAuthEnabled()
+  const normalizedUsername = normalizeUsername(form.values.username)
+  const validUsername = !usernameError(form.values.username)
+  const currentAvailability = availability?.username === normalizedUsername
+    ? availability.status
+    : undefined
+
+  // Debounce checks and cancel stale requests when the field or page changes.
+  useEffect(() => {
+    if (!active || !usernameAuthEnabled || !validUsername) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      setAvailability({ username: normalizedUsername, status: 'checking' })
+      try {
+        const result = await authApi.checkUsernameAvailability(normalizedUsername, controller.signal)
+        if (!controller.signal.aborted) {
+          setAvailability({ username: normalizedUsername, status: result.available ? 'available' : 'taken' })
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setAvailability({ username: normalizedUsername, status: 'unavailable' })
+        }
+      }
+    }, 450)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [active, usernameAuthEnabled, validUsername, normalizedUsername])
+
+  const usernameTaken = usernameAuthEnabled && validUsername && currentAvailability === 'taken'
+  const usernameAvailable = usernameAuthEnabled && validUsername && currentAvailability === 'available'
+  const usernameHint = !validUsername
+    ? '4–20 letters, numbers, underscores or dots.'
+    : !usernameAuthEnabled
+      ? 'Availability check is not enabled yet.'
+      : usernameTaken
+        ? 'This username is already taken.'
+        : usernameAvailable
+          ? 'Username available.'
+          : currentAvailability === 'unavailable'
+            ? 'Could not check availability. Registration will verify it.'
+            : 'Checking username availability…'
+
+  const usernameHintId = useId()
   const s = (i: number) => staggerStyle(i, -1)
   const isAdmin = role === 'admin'
   const selectedCategory = categories[0] ?? null
@@ -143,6 +179,7 @@ export function SignupForm({
     setStatus(null)
 
     if (!form.submit()) return
+    if (usernameTaken) return
 
     setSlideDirection('forward')
     setAdminStep('business')
@@ -181,15 +218,33 @@ export function SignupForm({
       return
     }
 
+    // Do not create an account whose chosen username might be discarded.
+    if (!usernameAuthEnabled) {
+      const msg = 'Username registration is not connected yet. Please wait until the authentication service is updated.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Registration not ready', message: msg })
+      return
+    }
+
+    if (usernameTaken) {
+      setError('This username is already taken. Please choose another.')
+      if (isAdmin) {
+        setSlideDirection('back')
+        setAdminStep('account')
+      }
+      return
+    }
+
     setPending(true)
 
     try {
       // Business registration creates a partner application.
       // It does not grant privileged administrator permissions.
-      const response = await authApi.register({
+      const registrationInput: UsernameRegistrationInput = {
         name: form.values.name.trim(),
+        username: normalizedUsername,
         email: form.values.email.trim().toLowerCase(),
-        phone: `+91${form.values.phone.trim()}`,
+        phone: normalizeMobileNumber(form.values.phone),
         password: form.values.password,
         accountType: isAdmin ? 'partner_application' : 'traveller',
 
@@ -203,32 +258,33 @@ export function SignupForm({
             },
           }
           : {}),
-      })
+      }
+      const response = await authApi.registerWithUsername(registrationInput)
+      if (response.user?.username !== registrationInput.username) {
+        throw new AuthApiError('The server did not confirm your username. Please contact support before retrying registration.', 502)
+      }
 
       const msg = response.message || 'Registration successful!'
       setStatus(msg)
       showToast({ type: 'success', title: 'Account created', message: msg })
       router.push('/profile')
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Unable to create account.'
+      const duplicate = e instanceof AuthApiError && e.code === 'USERNAME_TAKEN'
+      if (duplicate) {
+        setAvailability({ username: normalizedUsername, status: 'taken' })
+        if (isAdmin) {
+          setSlideDirection('back')
+          setAdminStep('account')
+        }
+      }
+      const msg = duplicate
+        ? 'This username is already taken. Please choose another.'
+        : e instanceof Error ? e.message : 'Unable to create account.'
       setError(msg)
       showToast({ type: 'error', title: 'Registration failed', message: msg })
     } finally {
       setPending(false)
     }
-  }
-
-  const startGooglePopup = useGoogleAuth({ active, pending, setPending, setError, setStatus })
-
-  const handleGoogle = async () => {
-    if (pending) return
-    if (isAdmin) {
-      const msg = 'Please complete the business registration form to apply for a partnership.'
-      setError(msg)
-      showToast({ type: 'error', title: 'Business registration', message: msg })
-      return
-    }
-    await startGooglePopup()
   }
 
   return (
@@ -299,10 +355,39 @@ export function SignupForm({
                 className="stagger-item"
                 style={s(3)}
                 {...form.field('name')}
-                label="Name"
-                icon={User}
+                label="Full Name"
+                icon={IdCard}
                 autoComplete="name"
               />
+
+              <div className="stagger-item" style={s(4)}>
+                <AuthField
+                  {...form.field('username')}
+                  onChange={(event) => {
+                    if (normalizeUsername(event.target.value) !== normalizedUsername) setAvailability(null)
+                    form.field('username').onChange(event)
+                  }}
+                  label="Username"
+                  icon={User}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={20}
+                  aria-describedby={usernameHintId}
+                  disabled={pending}
+                  valid={usernameAvailable}
+                  invalid={usernameTaken}
+                  required
+                />
+                <p
+                  id={usernameHintId}
+                  role="status"
+                  aria-live="polite"
+                  className={`mt-1 text-xs ${usernameTaken ? 'text-destructive' : usernameAvailable ? 'text-secondary' : 'text-muted-foreground'}`}
+                >
+                  {usernameHint}
+                </p>
+              </div>
 
               <AuthField
                 className="stagger-item"
@@ -327,27 +412,11 @@ export function SignupForm({
               <div className="stagger-item" style={s(5)}>
                 <AuthField
                   {...form.field('password')}
-                  onFocus={() => setPasswordFocused(true)}
-                  onBlur={() => {
-                    setPasswordFocused(false)
-                    form.field('password').onBlur()
-                  }}
-                  aria-describedby={strengthId}
                   type="password"
                   label="Password"
                   icon={Lock}
                   autoComplete="new-password"
                 />
-
-                <Collapsible
-                  open={passwordFocused || form.values.password.length > 0}
-                >
-                  <PasswordStrength
-                    id={strengthId}
-                    password={form.values.password}
-                    className="pt-2"
-                  />
-                </Collapsible>
               </div>
 
               <AuthField
@@ -441,25 +510,6 @@ export function SignupForm({
                 <PrimaryButton loading={pending}>
                   Create Account
                 </PrimaryButton>
-              </div>
-
-              <div className="stagger-item" style={s(8)}>
-                <Divider />
-              </div>
-
-              <div className="stagger-item" style={s(9)}>
-                <GoogleButton
-                  disabled={pending}
-                  onClick={handleGoogle}
-                />
-              </div>
-
-              <div className="stagger-item" style={s(10)}>
-                <EmailButton
-                  onClick={() => {
-                    document.querySelector<HTMLInputElement>('input[name="email"]')?.focus()
-                  }}
-                />
               </div>
             </div>
           )}
