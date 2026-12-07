@@ -20,7 +20,7 @@ function getBackgroundImage(
     return '/images/ghoomi-signup-beach.webp'
   }
 
-  return '/images/ghoomi-traveller.png'
+  return '/images/ghoomi-landscape.png'
 }
 
 function Wordmark({
@@ -281,7 +281,7 @@ export function BrandPanel({
   )
 
   return (
-    <div className="absolute inset-0 hidden md:block">
+    <div className="pointer-events-none select-none absolute inset-0 hidden md:block">
       <div
         data-mode={mode}
         data-animate={animation}

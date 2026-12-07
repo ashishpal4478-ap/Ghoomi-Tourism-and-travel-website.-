@@ -1,0 +1,1581 @@
+.root {
+    --blue: #2563eb;
+    --ink: #172033;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    background: #f8fafc;
+    color: var(--ink);
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.55;
+    overflow: clip
+}
+
+.root * {
+    box-sizing: border-box
+}
+
+.root button,
+.root input,
+.root select {
+    font: inherit
+}
+
+.root button {
+    cursor: pointer
+}
+
+.root a {
+    text-decoration: none;
+    color: inherit
+}
+
+.root :focus-visible {
+    outline: 3px solid #8ca8ff;
+    outline-offset: 3px
+}
+
+.root h1,
+.root h2,
+.root h3,
+.root p {
+    margin: 0
+}
+
+.root h2 {
+    font-size: clamp(25px, 3vw, 34px);
+    font-weight: 650;
+    letter-spacing: -.035em;
+    line-height: 1.2
+}
+
+.root h3 {
+    font-size: 17px;
+    font-weight: 650
+}
+
+/* Destination Categories */
+
+.categories {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-height: 48px;
+    background: white;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 8px 16px
+}
+
+.categories button {
+    flex-shrink: 0;
+    background: none;
+    border: 0;
+    border-right: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px clamp(12px, 2.4vw, 32px);
+    white-space: nowrap
+}
+
+.categories button:last-child {
+    border: 0
+}
+
+.categories span {
+    padding-left: 7px
+}
+
+/* Hero Video Section */
+
+.hero {
+    position: relative;
+    min-height: clamp(540px, calc(100svh - 100px), 850px);
+    display: flex;
+    align-items: center;
+    isolation: isolate;
+    background: #172033;
+    color: white;
+    padding: 110px 0 70px
+}
+
+.video,
+.shade {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1
+}
+
+.video {
+    object-fit: cover
+}
+
+.shade {
+    background: linear-gradient(90deg, rgba(10, 22, 40, .56), rgba(10, 22, 40, .20) 80%), linear-gradient(0deg, rgba(10, 22, 40, .24), transparent 70%)
+}
+
+/* Navigation Bar */
+
+.navbar {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(86%, 1240px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 9px 12px;
+    border-radius: 50px;
+    background: rgba(23, 32, 51, .82);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, .13);
+    z-index: 5
+}
+
+.logo {
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 40px;
+    padding: 6px 15px;
+    flex-shrink: 0
+}
+
+.logo img {
+    width: 76px;
+    height: auto;
+    display: block
+}
+
+.navLinks,
+.auth {
+    display: flex;
+    gap: 10px;
+    align-items: center
+}
+
+.navLinks a {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 10px;
+    white-space: nowrap;
+    border-radius: 24px
+}
+
+.navLinks a:first-child,
+.navLinks a:hover {
+    background: #ffffff24
+}
+
+/* Buttons */
+
+.primary,
+.outline,
+.secondary,
+.whiteButton {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 32px;
+    padding: 10px 20px;
+    font-weight: 600;
+    font-size: 13px !important;
+    white-space: nowrap;
+    line-height: 1.3
+}
+
+.root .primary {
+    background: var(--blue);
+    color: white;
+    border: 1px solid var(--blue)
+}
+
+.primary:hover {
+    background: #1d4ed8
+}
+
+.root .outline {
+    border: 1px solid #ffffff80;
+    color: white;
+    background: transparent
+}
+
+.root .secondary {
+    border: 1px solid var(--border);
+    background: white;
+    color: var(--ink)
+}
+
+.root .whiteButton {
+    background: white;
+    color: var(--blue);
+    border: 1px solid white
+}
+
+.mobileToggle {
+    display: none
+}
+
+/* Hero Content */
+
+.heroContent {
+    width: min(86%, 1240px);
+    margin: auto
+}
+
+.heroContent h1 {
+    font-size: clamp(37px, 5vw, 67px);
+    font-weight: 650;
+    letter-spacing: -.045em;
+    line-height: 1.1;
+    text-shadow: 0 2px 16px #0005
+}
+
+.heroContent h1 span {
+    color: #a6bbff
+}
+
+.heroContent>p {
+    max-width: 540px;
+    margin-top: 14px;
+    font-size: 16px;
+    text-shadow: 0 1px 5px #0008
+}
+
+/* Travel Search Bar */
+
+.search {
+    margin-top: 28px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: white;
+    color: var(--ink);
+    border-radius: 48px;
+    padding: 8px 10px 8px 24px;
+    box-shadow: 0 8px 30px #0002;
+}
+
+.search label {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    padding: 0 10px;
+    border-left: 1px solid var(--border);
+}
+
+.search label span {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.search input,
+.search select {
+    border: 0;
+    background: transparent;
+    min-width: 0;
+    width: 100%;
+    font-size: 13px;
+    padding: 4px 0;
+}
+
+.search .destinationField {
+    flex: 1 1 170px;
+    border: 0;
+    padding: 0;
+}
+
+.search .nearby {
+    border: 0;
+    background: #f1f5f9;
+    border-radius: 20px;
+    padding: 9px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.search .primary {
+    padding: 14px 24px;
+}
+
+/* New Travel Type and Travellers Fields */
+
+.search .travelType {
+    flex: 0 0 140px;
+}
+
+.search .travellers {
+    flex: 0 0 90px;
+}
+
+.search .travelType select,
+.search .travellers select {
+    cursor: pointer;
+}
+
+.heroContent .notice {
+    font-size: 13px;
+    background: #172033df;
+    border-radius: 8px;
+    padding: 10px 14px;
+    max-width: 650px;
+}
+
+/* Feature Strip */
+
+.strip {
+    display: flex;
+    justify-content: center;
+    background: white;
+    border-bottom: 1px solid var(--border);
+    min-height: 54px;
+    align-items: center;
+    flex-wrap: wrap
+}
+
+.strip a {
+    padding: 10px 30px;
+    border-right: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 600
+}
+
+.strip a:last-child {
+    border: 0
+}
+
+/* Main Content Sections */
+
+.container {
+    max-width: 1240px;
+    width: 86%;
+    margin: auto
+}
+
+.section,
+.alternate {
+    padding: 64px 0;
+    scroll-margin-top: 16px
+}
+
+.alternate {
+    background: white;
+    border-block: 1px solid var(--border)
+}
+
+.subtitle {
+    color: var(--muted);
+    font-size: 15px;
+    margin-top: 8px !important;
+    margin-bottom: 24px !important
+}
+
+.empty {
+    border: 1px dashed #cbd5e1;
+    border-radius: 16px;
+    padding: 24px;
+    color: var(--muted);
+    background: #fff;
+    margin-top: 22px
+}
+
+/* Destination Cards */
+
+.destinationGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px
+}
+
+.destinationCard,
+.serviceCard,
+.panel {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: white;
+    overflow: hidden;
+    box-shadow: 0 2px 6px #17203306
+}
+
+.destinationArt {
+    height: 130px;
+    background: linear-gradient(135deg, #dbeafe, #eaf1ff 55%, #d6f5ef);
+    display: grid;
+    place-items: center;
+    color: #2563eb;
+    font-size: 48px
+}
+
+.cardBody {
+    padding: 18px;
+    display: grid;
+    gap: 10px
+}
+
+.cardBody small {
+    color: #0f766e;
+    font-weight: 600
+}
+
+.filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 14px 0;
+    color: var(--muted);
+    font-size: 13px
+}
+
+.filters button {
+    border: 0;
+    color: var(--blue);
+    background: none
+}
+
+/* Travel Service Cards */
+
+.serviceGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 15px;
+    margin-top: 24px
+}
+
+.serviceCard {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    text-align: left;
+    font-weight: 600
+}
+
+.smallMark {
+    display: grid;
+    place-items: center;
+    background: #eef0ff;
+    color: #2563eb;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    font-size: 20px
+}
+
+/* Trip Planner */
+
+.planner {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: 22px
+}
+
+.panel {
+    padding: 24px
+}
+
+.panel p {
+    color: var(--muted);
+    margin: 12px 0 20px
+}
+
+/* Budget Planner */
+
+.budgetHeader,
+.budgetRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border)
+}
+
+.budgetRow span:last-child,
+.budgetHeader span {
+    color: var(--muted)
+}
+
+.subheading {
+    margin-top: 48px !important
+}
+
+/* Call To Action */
+
+.cta {
+    width: 86%;
+    max-width: 1240px;
+    margin: 48px auto;
+    background: #2563eb;
+    color: white;
+    text-align: center;
+    border-radius: 24px;
+    padding: 48px 20px
+}
+
+.cta p {
+    margin: 12px 0 24px
+}
+
+.cta>div {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap
+}
+
+/* Footer */
+
+.footer {
+    background: white;
+    border-top: 1px solid var(--border);
+    padding: 40px 0
+}
+
+.footerGrid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 30px
+}
+
+.footerGrid>div {
+    display: flex;
+    flex-direction: column;
+    gap: 10px
+}
+
+.footerGrid a,
+.footerGrid p,
+.copyright {
+    font-size: 14px;
+    color: var(--muted)
+}
+
+.copyright {
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+    margin-top: 30px
+}
+
+.footer img {
+    height: auto
+}
+
+.root a:hover,
+.root button:hover {
+    filter: brightness(.96)
+}
+
+/* Tablet Responsive Design */
+
+@media(max-width:1050px) {
+
+    .search {
+        flex-wrap: wrap;
+        border-radius: 22px;
+        padding: 14px;
+        justify-content: space-between;
+    }
+
+    .search .destinationField {
+        flex-basis: 55%
+    }
+
+    .search label {
+        flex: 1 1 95px
+    }
+
+    .search .travelType,
+    .search .travellers {
+        flex: 1 1 120px;
+    }
+
+    .navLinks {
+        gap: 0
+    }
+
+    .navLinks a {
+        padding: 8px
+    }
+
+    .strip a {
+        padding: 10px 16px
+    }
+}
+
+/* Mobile Responsive Design */
+
+@media(max-width:760px) {
+
+    .categories {
+        justify-content: flex-start
+    }
+
+    .navbar {
+        width: 94%;
+        border-radius: 24px;
+        flex-wrap: wrap;
+        gap: 8px;
+        top: 12px
+    }
+
+    .logo {
+        padding: 5px 10px
+    }
+
+    .logo img {
+        width: 65px
+    }
+
+    .mobileToggle {
+        display: block;
+        background: transparent;
+        color: white;
+        border: 1px solid #ffffff60;
+        border-radius: 20px;
+        padding: 6px 10px;
+        font-size: 12px !important;
+        margin-left: auto
+    }
+
+    .navLinks {
+        display: none;
+        order: 4;
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch
+    }
+
+    .navLinks.open {
+        display: flex
+    }
+
+    .auth {
+        gap: 5px
+    }
+
+    .auth a {
+        padding: 8px 11px
+    }
+
+    .hero {
+        min-height: 660px;
+        padding-top: 145px
+    }
+
+    .heroContent,
+    .container {
+        width: 92%
+    }
+
+    .heroContent h1 {
+        font-size: 40px
+    }
+
+    .search .destinationField {
+        flex-basis: 65%
+    }
+
+    .search label {
+        flex-basis: 40%;
+        padding: 4px 8px
+    }
+
+    .search .primary {
+        width: 100%
+    }
+
+    .strip a {
+        width: 50%;
+        text-align: center;
+        padding: 9px 4px;
+        font-size: 11px
+    }
+
+    .destinationGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px
+    }
+
+    .destinationArt {
+        height: 100px
+    }
+
+    .cardBody {
+        padding: 12px
+    }
+
+    .section,
+    .alternate {
+        padding: 42px 0
+    }
+
+    .planner,
+    .footerGrid {
+        grid-template-columns: 1fr
+    }
+
+    .cta {
+        width: 92%
+    }
+
+    .serviceGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+}
+
+/* Small Mobile Search Bar */
+
+@media(max-width:600px) {
+
+    .search .travelType,
+    .search .travellers {
+        flex: 1 1 40%;
+    }
+}
+
+/* Extra Small Screens */
+
+@media(max-width:380px) {
+
+    .destinationGrid {
+        grid-template-columns: 1fr
+    }
+
+    .auth a {
+        padding: 6px 8px
+    }
+
+    .logo img {
+        width: 55px
+    }
+}
+
+/* Accessibility */
+
+@media(prefers-reduced-motion:reduce) {
+
+    .root * {
+        scroll-behavior: auto !important;
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+.search input:focus,
+.search select:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.search label:focus-within {
+    box-shadow: inset 0 -1px 0 #cbd5e1;
+}
+
+/* =========================================
+   REFINED HERO SECTION
+========================================= */
+
+/* Navbar */
+
+.navbar {
+    background: rgba(15, 30, 49, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 12px 16px;
+}
+
+.logo {
+    padding: 9px 20px;
+}
+
+.logo img {
+    width: 88px;
+}
+
+.navLinks {
+    gap: 16px;
+}
+
+.navLinks a {
+    padding: 10px 16px;
+}
+
+.navLinks a:first-child {
+    background: rgba(255, 255, 255, 0.13);
+}
+
+.auth {
+    gap: 12px;
+}
+
+.auth a {
+    padding: 12px 24px;
+}
+
+
+/* Background video visibility */
+
+.shade {
+    background:
+        linear-gradient(90deg,
+            rgba(8, 20, 35, 0.48),
+            rgba(8, 20, 35, 0.10) 85%),
+        linear-gradient(0deg,
+            rgba(8, 20, 35, 0.20),
+            transparent 75%);
+}
+
+
+/* Main Heading */
+
+.heroContent h1 {
+    font-size: clamp(37px, 5vw, 67px);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.15;
+}
+
+.heroContent h1 span {
+    position: relative;
+    display: inline-block;
+
+    background: linear-gradient(90deg,
+            #a6bbff,
+            #7298ff);
+
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+
+/* Curved underline below Your Way */
+
+.heroContent h1 span::after {
+    content: "";
+    position: absolute;
+    left: 3%;
+    bottom: -14px;
+    width: 94%;
+    height: 14px;
+    border-top: 3px solid #79b5ff;
+    border-radius: 50%;
+    transform: rotate(-2deg);
+    pointer-events: none;
+}
+
+
+/* Hero description */
+
+.heroContent>p {
+    margin-top: 24px;
+    max-width: 600px;
+    line-height: 1.65;
+}
+
+
+/* =========================================
+   PREMIUM SEARCH BAR
+========================================= */
+
+.search {
+    margin-top: 36px;
+    padding: 14px 16px;
+    gap: 10px;
+    border-radius: 60px;
+
+    background: rgba(255, 255, 255, 0.97);
+
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+}
+
+
+/* Field alignment */
+
+.search .iconField {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 14px;
+    min-width: 0;
+}
+
+.fieldIcon {
+    color: #173b87;
+    flex-shrink: 0;
+}
+
+.fieldContent {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+
+/* Field labels */
+
+.search .fieldContent span {
+    font-size: 12px;
+    font-weight: 650;
+    color: #172033;
+    margin-bottom: 3px;
+}
+
+
+/* Input fields */
+
+.search input,
+.search select {
+    font-size: 13px;
+    color: #334155;
+    padding: 4px 0;
+    background: transparent;
+}
+
+.search input::placeholder {
+    color: #64748b;
+}
+
+
+/* Destination */
+
+.search .destinationField {
+    flex: 1 1 240px;
+    border: 0;
+    padding-left: 12px;
+}
+
+
+/* Nearby Button */
+
+.search .nearby {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+
+    background: #f1f5f9;
+    color: #172033;
+    border: 1px solid #e2e8f0;
+
+    padding: 12px 16px;
+    font-weight: 600;
+    border-radius: 30px;
+}
+
+
+/* Travel fields */
+
+.search .travelType {
+    flex: 0 1 170px;
+}
+
+.search .travellers {
+    flex: 0 1 115px;
+}
+
+
+/* Search Button */
+
+.search .primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+
+    padding: 17px 24px;
+    border-radius: 40px;
+    font-weight: 650;
+    font-size: 15px !important;
+}
+
+
+/* Simple focus styling */
+
+.search input:focus,
+.search select:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.search label:focus-within {
+    box-shadow: inset 0 -1px 0 #cbd5e1;
+}
+
+
+/* =========================================
+   TABLET RESPONSIVENESS
+========================================= */
+
+@media (max-width: 1050px) {
+
+    .search {
+        border-radius: 24px;
+        flex-wrap: wrap;
+        padding: 16px;
+    }
+
+    .search .destinationField {
+        flex: 1 1 55%;
+    }
+
+    .search .iconField {
+        flex: 1 1 140px;
+    }
+
+    .navLinks {
+        gap: 2px;
+    }
+
+    .navLinks a {
+        padding: 8px;
+    }
+
+    .auth a {
+        padding: 10px 16px;
+    }
+}
+
+
+/* =========================================
+   MOBILE RESPONSIVENESS
+========================================= */
+
+@media (max-width: 760px) {
+
+    .navbar {
+        padding: 9px 12px;
+    }
+
+    .logo {
+        padding: 7px 12px;
+    }
+
+    .logo img {
+        width: 65px;
+    }
+
+    .auth {
+        gap: 6px;
+    }
+
+    .auth a {
+        padding: 8px 12px;
+    }
+
+    .heroContent h1 {
+        font-size: 40px;
+    }
+
+    .heroContent h1 span::after {
+        bottom: -10px;
+        height: 10px;
+        border-top-width: 2px;
+    }
+
+    .search {
+        padding: 14px;
+        gap: 14px 8px;
+    }
+
+    .search .destinationField {
+        flex: 1 1 55%;
+    }
+
+    .search .iconField {
+        flex: 1 1 40%;
+        padding: 8px;
+    }
+
+    .search .primary {
+        width: 100%;
+        padding: 14px;
+    }
+
+    .fieldIcon {
+        width: 19px;
+        height: 19px;
+    }
+
+    .search .fieldContent span {
+        font-size: 11px;
+    }
+}
+
+/* Remove duplicate calendar icons */
+
+.search input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    cursor: pointer;
+}
+
+/* Hero description alignment */
+
+.heroContent>p {
+    max-width: 540px;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.65;
+    text-wrap: pretty;
+}
+
+/* Clean search bar typography */
+
+.search input,
+.search select {
+    font-size: 13px;
+    font-weight: 400;
+    color: #334155;
+}
+
+.search input::placeholder {
+    font-weight: 400;
+    color: #64748b;
+}
+
+.search .fieldContent span {
+    font-size: 12px;
+    font-weight: 600;
+}
+/* =========================================
+   GHOOMI SCENIC TRAVEL THEME
+========================================= */
+
+/* Feature strip */
+
+.strip {
+  background: #e5f2fc;
+  border-bottom: 1px solid #cbdff0;
+  color: #10243a;
+}
+
+
+/* Scenic section base */
+
+.section,
+.alternate {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: none;
+}
+
+.section > .container,
+.alternate > .container {
+  position: relative;
+  z-index: 1;
+}
+
+
+/* Decorative mountain background */
+
+.section::before,
+.alternate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+
+  background-image:
+    url('/landing/backgrounds/mountain-blue.svg');
+
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 100% 180px;
+
+  opacity: 0.48;
+  pointer-events: none;
+  z-index: -1;
+}
+
+
+/* Exclusive Travel Offers */
+
+.section:global(#offers) {
+  background: linear-gradient(
+    180deg,
+    #edf7ff,
+    #dceefe
+  );
+}
+
+
+/* Explore Destinations */
+
+.alternate:global(#destinations) {
+  background: linear-gradient(
+    180deg,
+    #eaf5ff,
+    #dcefff
+  );
+}
+
+
+/* Browse by Travel Style */
+
+.alternate:global(#destinations) + .section {
+  background: #e4f5f1;
+}
+
+.alternate:global(#destinations) + .section::before {
+  background-image:
+    url('/landing/backgrounds/forest-hills.svg');
+}
+
+
+/* AI Trip Planner */
+
+.alternate:global(#ai-planner) {
+  background: linear-gradient(
+    135deg,
+    #082b4c,
+    #123e60
+  );
+
+  color: white;
+}
+
+.alternate:global(#ai-planner)::before {
+  background-image:
+    url('/landing/backgrounds/mountain-navy.svg');
+
+  opacity: 0.85;
+  background-size: 100% 100%;
+}
+
+.alternate:global(#ai-planner) .subtitle {
+  color: #cbdff2;
+}
+
+.alternate:global(#ai-planner) .panel {
+  background: rgba(255,255,255,0.96);
+  color: #172033;
+}
+
+
+/* Transportation */
+
+.section:global(#transportation) {
+  background: #e7f5f1;
+}
+
+.section:global(#transportation)::before {
+  background-image:
+    url('/landing/backgrounds/forest-hills.svg');
+}
+
+
+/* Accommodation */
+
+.alternate:global(#accommodation) {
+  background: #faf0e3;
+}
+
+.alternate:global(#accommodation)::before {
+  background-image:
+    url('/landing/backgrounds/warm-landscape.svg');
+}
+
+
+/* Food and Local Experiences */
+
+.section:global(#food-activities) {
+  background: #fff2e9;
+}
+
+.section:global(#food-activities)::before {
+  background-image:
+    url('/landing/backgrounds/warm-landscape.svg');
+}
+
+
+/* Budget Planner */
+
+.alternate:global(#budget) {
+  background: #e5f2ff;
+}
+
+
+/* How Ghoomi Works */
+
+.section:global(#why-ghoomi) {
+  background: #eaf6f4;
+}
+
+.section:global(#why-ghoomi)::before {
+  background-image:
+    url('/landing/backgrounds/forest-hills.svg');
+}
+
+
+/* Refined content cards */
+
+.destinationCard,
+.serviceCard,
+.panel {
+  box-shadow:
+    0 5px 20px rgba(23,32,51,0.07);
+
+  border: 1px solid rgba(148,163,184,0.28);
+}
+
+.serviceCard {
+  background: rgba(255,255,255,0.94);
+}
+
+
+/* Soft card accent colours */
+
+.serviceCard:nth-child(6n+1) .smallMark {
+  background: #dcecff;
+  color: #2563eb;
+}
+
+.serviceCard:nth-child(6n+2) .smallMark {
+  background: #d7f3e9;
+  color: #0f766e;
+}
+
+.serviceCard:nth-child(6n+3) .smallMark {
+  background: #fff0d8;
+  color: #b45309;
+}
+
+.serviceCard:nth-child(6n+4) .smallMark {
+  background: #fce5e3;
+  color: #b91c1c;
+}
+
+.serviceCard:nth-child(6n+5) .smallMark {
+  background: #e5eaff;
+  color: #4338ca;
+}
+
+.serviceCard:nth-child(6n+6) .smallMark {
+  background: #ece5ff;
+  color: #6d28d9;
+}
+
+
+/* Final call to action */
+
+.cta {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(8,43,76,0.85),
+      rgba(37,99,235,0.75)
+    ),
+    url('/landing/backgrounds/mountain-navy.svg');
+
+  background-size: cover;
+  background-position: center bottom;
+}
+
+
+/* Premium footer */
+
+.footer {
+  background:
+    url('/landing/backgrounds/mountain-navy.svg')
+      center bottom / 100% 140px no-repeat,
+    #082b4c;
+
+  color: white;
+  border: none;
+}
+
+.footerGrid a,
+.footerGrid p,
+.copyright {
+  color: #c5d7e8;
+}
+
+.footerGrid img {
+  background: white;
+  padding: 10px;
+  border-radius: 12px;
+}
+
+.copyright {
+  border-top:
+    1px solid rgba(255,255,255,0.18);
+}
+
+
+/* Mobile responsiveness */
+
+@media (max-width:760px) {
+
+  .section::before,
+  .alternate::before {
+    background-size: 100% 110px;
+    opacity: 0.32;
+  }
+
+  .alternate:global(#ai-planner)::before {
+    background-size: 100% 100%;
+  }
+
+}
+/* =========================================
+   GHOOMI FEATURE ICON REFINEMENTS
+========================================= */
+
+/* Consistent feature cards */
+
+.serviceCard {
+  min-height: 116px;
+  padding: 22px;
+  gap: 14px;
+  border-radius: 16px;
+}
+
+.serviceCard h3,
+.serviceCard > span:last-child {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #172033;
+}
+
+/* Familiar outline icons */
+
+.smallMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.smallMark svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 1.8;
+}
+
+/* Soft icon colour combinations */
+
+.serviceCard:nth-child(6n + 1) .smallMark {
+  background: #e3edff;
+  color: #2563eb;
+}
+
+.serviceCard:nth-child(6n + 2) .smallMark {
+  background: #e0f3ec;
+  color: #0f766e;
+}
+
+.serviceCard:nth-child(6n + 3) .smallMark {
+  background: #fff0d9;
+  color: #b45309;
+}
+
+.serviceCard:nth-child(6n + 4) .smallMark {
+  background: #fce8e5;
+  color: #c24135;
+}
+
+.serviceCard:nth-child(6n + 5) .smallMark {
+  background: #e8eaff;
+  color: #4338ca;
+}
+
+.serviceCard:nth-child(6n + 6) .smallMark {
+  background: #efe8ff;
+  color: #6d28d9;
+}
+
+/* Hover only for interactive feature cards */
+
+button.serviceCard {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+button.serviceCard:hover {
+  border-color: #8ca8ff;
+  box-shadow: 0 5px 18px rgba(37, 99, 235, 0.09);
+}
+
+/* Budget planner icons */
+
+.budgetTitle,
+.budgetItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.budgetTitle svg,
+.budgetItem svg {
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.budgetItem span {
+  color: #172033 !important;
+  font-weight: 400;
+}
+
+/* AI planner headings */
+
+.panelTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.panelTitle svg {
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 760px) {
+
+  .serviceCard {
+    padding: 16px;
+    min-height: 105px;
+    gap: 10px;
+  }
+
+  .smallMark {
+    width: 40px;
+    height: 40px;
+  }
+
+  .smallMark svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .serviceCard h3,
+  .serviceCard > span:last-child {
+    font-size: 14px;
+  }
+
+}
+
+/* Respect reduced-motion preferences */
+
+@media (prefers-reduced-motion: reduce) {
+  button.serviceCard {
+    transition: none;
+  }
+}

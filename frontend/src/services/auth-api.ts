@@ -1,28 +1,61 @@
 /**
- * Frontend auth API client.
+ * Consolidated backend API integration for GHOOMI authentication.
  *
  * Security model:
- * - Session cookie is HttpOnly — the browser manages it automatically.
- * - CSRF: Spring Security sets XSRF-TOKEN cookie (readable by JS).
- *   Every mutating POST sends X-XSRF-TOKEN header back to the backend.
- * - credentials: 'include' is required on all cross-origin requests.
- * - Never store tokens in localStorage.
+ * - Session cookie (`ghoomi_session`) and reset grant (`ghoomi_reset_grant`)
+ *   are HttpOnly cookies managed by the Node.js/Express backend (`credentials: 'include'`).
+ * - Never store auth tokens in localStorage.
+ * - If an `XSRF-TOKEN` cookie is issued by the server, mutating requests
+ *   automatically forward it via the `X-XSRF-TOKEN` header.
  */
 export type ApiSuccess = { success: true; message?: string }
 
-export type CurrentUser = {
+export type UserPreferences = {
+  preferredCity: string
+  travelStyle: 'relaxed' | 'balanced' | 'adventure' | 'luxury' | 'budget'
+  currency: string
+  emergencyContactName: string
+  emergencyContactPhone: string
+}
+
+export type AuthUser = {
   id: string
+  name: string
+  username?: string
   email: string
-  role: string
-  displayName: string | null
-  phoneE164: string | null
-  accountType: string | null
-  emailVerified: boolean
-  createdAt: string | null
+  phone: string
+  phoneVerified?: boolean
+  accountType: 'traveller' | 'partner_application'
+  role: 'USER' | 'PARTNER_APPLICANT' | 'ADMIN'
+  businessCategories?: string[]
+  businessDetails?: {
+    businessName?: string
+    businessType?: string
+    city?: string
+  } | null
+  preferences: UserPreferences
+  isActive: boolean
+  lastLoginAt?: string | null
+  createdAt?: string
+  updatedAt?: string
+}
+
+export type AuthResponse = ApiSuccess & { user: AuthUser }
+
+export type RegisterResponse = ApiSuccess & {
+  user: AuthUser
+  requiresVerification?: boolean
+  retryAfterSeconds?: number
+}
+
+export type UsernameAvailabilityResponse = ApiSuccess & {
+  username: string
+  available: boolean
 }
 
 export type RegistrationInput = {
   name: string
+  username?: string
   email: string
   phone: string
   password: string
@@ -35,139 +68,159 @@ export type RegistrationInput = {
   }
 }
 
-export type LoginInput = { email: string; password: string; rememberMe: boolean }
+export type LoginInput =
+  | { identifier: string; password: string; rememberMe: boolean }
+  | { email: string; password: string; rememberMe: boolean }
 
-const apiBase = process.env.NEXT_PUBLIC_AUTH_API_BASE_URL?.trim().replace(/\/$/, '')
+export function getPostLoginRoute(role?: AuthUser['role']): '/dashboard' | '/profile' {
+  return role === 'USER' ? '/dashboard' : '/profile'
+}
 
-export class AuthApiError extends Error {}
+export function getApiBase(): string {
+  const configured = process.env.NEXT_PUBLIC_AUTH_API_BASE_URL?.trim().replace(/\/$/, '')
+  return configured || 'http://localhost:5000/api/v1'
+}
 
-// ── CSRF helpers ─────────────────────────────────────────────────────────────
+export class AuthApiError extends Error {
+  status: number
+  code?: string
+  constructor(message: string, status = 400, code?: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
 
-/**
- * Reads the XSRF-TOKEN cookie set by Spring Security.
- * Returns empty string if not present (GET requests don't need it).
- */
 function getCsrfToken(): string {
   if (typeof document === 'undefined') return ''
   const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/)
   return match ? decodeURIComponent(match[1]) : ''
 }
 
-/**
- * Fetches the CSRF endpoint to initialize the XSRF-TOKEN cookie
- * before the first POST request in a session.
- */
-async function ensureCsrfToken(): Promise<void> {
-  if (!apiBase) return
-  if (getCsrfToken()) return // Already initialized
-  try {
-    await fetch(`${apiBase}/auth/csrf`, {
-      method: 'GET',
-      credentials: 'include',
-      cache: 'no-store',
-    })
-  } catch {
-    // Ignore — the POST will fail with a network error anyway
-  }
-}
+export async function apiRequest<T extends ApiSuccess>(
+  path: string,
+  options: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; payload?: object; signal?: AbortSignal } = {}
+): Promise<T> {
+  const apiBase = getApiBase()
+  const method = options.method || (options.payload ? 'POST' : 'GET')
+  const csrfToken = method !== 'GET' ? getCsrfToken() : ''
 
-// ── Core fetch wrapper ────────────────────────────────────────────────────────
-
-async function send<T extends ApiSuccess>(path: string, payload: object): Promise<T> {
-  if (!apiBase)
-    throw new AuthApiError('Authentication is not configured yet. Connect a real backend first.')
-
-  // Initialize CSRF token before any mutating request
-  await ensureCsrfToken()
+  const headers: Record<string, string> = {}
+  if (options.payload) headers['Content-Type'] = 'application/json'
+  if (csrfToken) headers['X-XSRF-TOKEN'] = csrfToken
 
   let response: Response
   try {
     response = await fetch(`${apiBase}${path}`, {
-      method: 'POST',
+      method,
       credentials: 'include',
       cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-XSRF-TOKEN': getCsrfToken(),
-      },
-      body: JSON.stringify(payload),
+      signal: options.signal,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
+      body: options.payload ? JSON.stringify(options.payload) : undefined,
     })
-  } catch {
-    throw new AuthApiError('Authentication service cannot be reached. Please try again later.')
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw error
+    }
+    throw new AuthApiError(
+      'Authentication service cannot be reached. Please make sure the backend server is running.',
+      503
+    )
   }
 
   const result: unknown = await response.json().catch(() => null)
-  const body =
-    result && typeof result === 'object' ? (result as Record<string, unknown>) : {}
+  const body = result && typeof result === 'object' ? (result as Record<string, unknown>) : {}
 
   if (!response.ok || body.success !== true) {
     const message =
       typeof body.message === 'string' && body.message.length < 250
         ? body.message
-        : 'The request could not be completed.'
-    throw new AuthApiError(message)
+        : 'Something went wrong. Please try again.'
+    const code = typeof body.code === 'string' ? body.code : undefined
+    throw new AuthApiError(message, response.status, code)
   }
 
   return body as T
 }
-
-async function get<T>(path: string): Promise<T> {
-  if (!apiBase)
-    throw new AuthApiError('Authentication is not configured yet. Connect a real backend first.')
-
-  let response: Response
-  try {
-    response = await fetch(`${apiBase}${path}`, {
-      method: 'GET',
-      credentials: 'include',
-      cache: 'no-store',
-    })
-  } catch {
-    throw new AuthApiError('Authentication service cannot be reached. Please try again later.')
-  }
-
-  const result: unknown = await response.json().catch(() => null)
-  const body =
-    result && typeof result === 'object' ? (result as Record<string, unknown>) : {}
-
-  if (!response.ok) {
-    const message =
-      typeof body.message === 'string' && body.message.length < 250
-        ? body.message
-        : 'The request could not be completed.'
-    throw new AuthApiError(message)
-  }
-
-  return body as T
-}
-
-// ── Public API ────────────────────────────────────────────────────────────────
 
 export const authApi = {
-  login: (input: LoginInput) => send<ApiSuccess & { data?: CurrentUser }>('/auth/login', input),
-
-  register: (input: RegistrationInput) =>
-    send<ApiSuccess & { data?: CurrentUser }>('/auth/register', input),
-
-  logout: () => send<ApiSuccess>('/auth/logout', {}),
-
-  me: () => get<ApiSuccess & { data?: CurrentUser }>('/auth/me'),
-
+  login: (input: LoginInput) => apiRequest<AuthResponse>('/auth/login', { method: 'POST', payload: input }),
+  register: (input: RegistrationInput) => apiRequest<RegisterResponse>('/auth/register', { method: 'POST', payload: input }),
+  checkUsernameAvailability: (username: string, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ username: username.trim().toLowerCase() })
+    return apiRequest<UsernameAvailabilityResponse>(`/auth/username/check?${params.toString()}`, {
+      method: 'GET',
+      signal,
+    })
+  },
+  verifySignupOtp: (email: string, otp: string) =>
+    apiRequest<AuthResponse>('/auth/signup/verify-otp', {
+      method: 'POST',
+      payload: { email, otp },
+    }),
+  resendSignupOtp: (email: string) =>
+    apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/auth/signup/resend-otp', {
+      method: 'POST',
+      payload: { email },
+    }),
+  sendLoginOtp: (email: string) =>
+    apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/auth/email/send-otp', {
+      method: 'POST',
+      payload: { email },
+    }),
+  verifyLoginOtp: (email: string, otp: string) =>
+    apiRequest<AuthResponse>('/auth/email/verify-otp', {
+      method: 'POST',
+      payload: { email, otp },
+    }),
+  sendMobileOtp: (phone: string) =>
+    apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/auth/mobile/send-otp', {
+      method: 'POST',
+      payload: { phone },
+    }),
+  verifyMobileOtp: (phone: string, otp: string) =>
+    apiRequest<AuthResponse>('/auth/mobile/verify-otp', {
+      method: 'POST',
+      payload: { phone, otp },
+    }),
+  logout: () => apiRequest<ApiSuccess>('/auth/logout', { method: 'POST', payload: {} }),
+  me: () => apiRequest<AuthResponse>('/auth/me', { method: 'GET' }),
   forgotPassword: (email: string) =>
-    send<ApiSuccess & { retryAfterSeconds?: number }>('/auth/password/forgot', { email }),
-
+    apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/auth/password/forgot', {
+      method: 'POST',
+      payload: { email },
+    }),
   verifyOtp: (email: string, otp: string) =>
-    send<ApiSuccess>('/auth/password/verify-otp', { email, otp }),
-
+    apiRequest<ApiSuccess>('/auth/password/verify-otp', {
+      method: 'POST',
+      payload: { email, otp },
+    }),
   /** Requires a short-lived server-issued reset grant in an HttpOnly cookie. */
   resetPassword: (newPassword: string) =>
-    send<ApiSuccess>('/auth/password/reset', { newPassword }),
-
-  startGoogleAuth(): void {
-    const rawBase =
-      process.env.NEXT_PUBLIC_AUTH_API_BASE_URL?.trim() || 'http://localhost:8080/api/v1'
-    const backendOrigin = rawBase.replace(/\/api\/v1\/?$/, '')
-    const targetUrl = `${backendOrigin}/oauth2/authorization/google`
-    window.location.assign(targetUrl)
+    apiRequest<ApiSuccess>('/auth/password/reset', {
+      method: 'POST',
+      payload: { newPassword },
+    }),
+  async startGoogleAuth(options: { mode?: 'redirect' | 'popup'; redirect?: boolean } = {}): Promise<string | void> {
+    const mode = options.mode === 'popup' ? 'popup' : 'redirect'
+    const response = await apiRequest<ApiSuccess & { authorizationUrl?: string }>('/auth/oauth/google/start', {
+      method: 'POST',
+      payload: { intent: 'sign_in', mode },
+    })
+    if (!response.authorizationUrl) throw new AuthApiError('Google authentication is not configured.')
+    let url: URL
+    try {
+      url = new URL(response.authorizationUrl)
+    } catch {
+      throw new AuthApiError('Authentication provider returned an invalid URL.')
+    }
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === 'localhost')) {
+      throw new AuthApiError('Authentication provider returned an unsafe URL.')
+    }
+    if (options.redirect === false) {
+      return url.toString()
+    }
+    window.location.assign(url.toString())
   },
 }

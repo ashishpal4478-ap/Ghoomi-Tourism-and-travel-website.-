@@ -1,8 +1,9 @@
 
 'use client'
 
-import { Building2, Lock, Mail, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
-import { useId, useState, type CSSProperties, type FormEvent } from 'react'
+import { Building2, IdCard, Lock, Mail, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { AuthField } from './auth-field'
 import { CATEGORIES, CategoryPicker, type CategoryId } from './category-picker'
 import {
@@ -18,11 +19,14 @@ import {
 } from './form-parts'
 import { PasswordStrength } from './password-strength'
 import { RoleSelector, type Role } from './role-selector'
+import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
-import { emailError, passwordError } from './validation'
-import { authApi } from '@/services/auth-api'
+import { emailError, normalizeUsername, passwordError, phoneError, usernameError } from './validation'
+import { authApi, AuthApiError, getPostLoginRoute } from '@/services/auth-api'
 
-const FIELDS = ['name', 'email', 'phone', 'password', 'confirm'] as const
+type Availability = { username: string; status: 'checking' | 'available' | 'taken' | 'unavailable' }
+
+const FIELDS = ['name', 'username', 'email', 'phone', 'password', 'confirm'] as const
 type Values = Record<(typeof FIELDS)[number], string>
 type AdminStep = 'category' | 'account' | 'business'
 type SlideDirection = 'forward' | 'back'
@@ -32,13 +36,9 @@ function validate(values: Values) {
 
   if (!values.name.trim()) errors.name = 'Name is required'
 
+  errors.username = usernameError(values.username)
   errors.email = emailError(values.email)
-
-  const phone = values.phone.trim()
-  if (!phone) errors.phone = 'Phone number is required'
-  else if (!/^[6-9]\d{9}$/.test(phone)) {
-    errors.phone = 'Enter a valid 10-digit phone number'
-  }
+  errors.phone = phoneError(values.phone)
 
   errors.password = passwordError(values.password)
 
@@ -71,6 +71,9 @@ export function SignupForm({
   onSwitch: () => void
   className?: string
 }) {
+  const router = useRouter()
+  const { showToast } = useToast()
+  const formRef = useRef<HTMLFormElement>(null)
   const [role, setRole] = useState<Role>('user')
   const [adminStep, setAdminStep] = useState<AdminStep>('category')
   const [slideDirection, setSlideDirection] = useState<SlideDirection>('forward')
@@ -91,6 +94,46 @@ export function SignupForm({
   })
 
   const strengthId = useId()
+  const usernameHintId = useId()
+  const [availability, setAvailability] = useState<Availability | null>(null)
+  const normalizedUsername = normalizeUsername(form.values.username)
+  const validUsername = !usernameError(form.values.username)
+  const currentAvailability = availability?.username === normalizedUsername ? availability.status : undefined
+
+  useEffect(() => {
+    if (!active || !validUsername) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      setAvailability({ username: normalizedUsername, status: 'checking' })
+      try {
+        const result = await authApi.checkUsernameAvailability(normalizedUsername, controller.signal)
+        if (!controller.signal.aborted) {
+          setAvailability({ username: normalizedUsername, status: result.available ? 'available' : 'taken' })
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setAvailability({ username: normalizedUsername, status: 'unavailable' })
+        }
+      }
+    }, 450)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [active, validUsername, normalizedUsername])
+
+  const usernameTaken = validUsername && currentAvailability === 'taken'
+  const usernameAvailable = validUsername && currentAvailability === 'available'
+  const usernameHint = !validUsername
+    ? '4-20 letters, numbers, underscores or dots.'
+    : usernameTaken
+      ? 'This username is already taken.'
+      : usernameAvailable
+        ? 'Username available.'
+        : currentAvailability === 'checking'
+          ? 'Checking username availability...'
+          : 'Will be checked during registration.'
+
   const s = (i: number) => staggerStyle(i, -1)
   const isAdmin = role === 'admin'
   const selectedCategory = categories[0] ?? null
@@ -139,6 +182,10 @@ export function SignupForm({
     setStatus(null)
 
     if (!form.submit()) return
+    if (usernameTaken) {
+      setError('This username is already taken. Please choose another.')
+      return
+    }
 
     setSlideDirection('forward')
     setAdminStep('business')
@@ -152,11 +199,24 @@ export function SignupForm({
     setStatus(null)
 
     if (isAdmin && (adminStep !== 'business' || !selectedCategory)) {
-      setError('Please choose a business category before registering.')
+      const msg = 'Please choose a business category before registering.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Missing step', message: msg })
       return
     }
 
     if (!form.submit()) {
+      showToast({ type: 'error', title: 'Check your details', message: 'Invalid information. Please check your details.' })
+      if (isAdmin) {
+        setSlideDirection('back')
+        setAdminStep('account')
+      }
+      return
+    }
+
+    if (usernameTaken) {
+      const msg = 'This username is already taken. Please choose another.'
+      setError(msg)
       if (isAdmin) {
         setSlideDirection('back')
         setAdminStep('account')
@@ -168,7 +228,9 @@ export function SignupForm({
       isAdmin &&
       (!businessName.trim() || !businessType.trim() || !businessCity.trim())
     ) {
-      setError('Please complete all business details.')
+      const msg = 'Please complete all business details.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Incomplete form', message: msg })
       return
     }
 
@@ -177,8 +239,9 @@ export function SignupForm({
     try {
       // Business registration creates a partner application.
       // It does not grant privileged administrator permissions.
-      await authApi.register({
+      const response = await authApi.register({
         name: form.values.name.trim(),
+        username: normalizedUsername,
         email: form.values.email.trim().toLowerCase(),
         phone: `+91${form.values.phone.trim()}`,
         password: form.values.password,
@@ -196,13 +259,39 @@ export function SignupForm({
           : {}),
       })
 
-      setStatus(
-        isAdmin
-          ? 'Your business application was accepted by the server for review. No admin access has been granted.'
-          : 'Your account registration was accepted by the server.'
-      )
+      const msg = response.message || 'Account created. Please check your email for the 6-digit verification code.'
+      setStatus(msg)
+      if (response.requiresVerification) {
+        const registeredEmail = form.values.email.trim().toLowerCase()
+        const cooldown = Number.isFinite(response.retryAfterSeconds)
+          ? Math.max(0, Number(response.retryAfterSeconds))
+          : 60
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('ghoomi-signup-email', registeredEmail)
+          sessionStorage.setItem('ghoomi-signup-resend-until', String(Date.now() + cooldown * 1000))
+        }
+        showToast({ type: 'success', title: 'Verify your email', message: msg })
+        router.push('/verify-otp?mode=signup')
+      } else {
+        showToast({ type: 'success', title: 'Account created', message: msg })
+        router.push(getPostLoginRoute(response.user?.role))
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to create account.')
+      const duplicate = e instanceof AuthApiError && e.code === 'USERNAME_TAKEN'
+      if (duplicate) {
+        setAvailability({ username: normalizedUsername, status: 'taken' })
+        if (isAdmin) {
+          setSlideDirection('back')
+          setAdminStep('account')
+        }
+      }
+      const msg = duplicate
+        ? 'This username is already taken. Please choose another.'
+        : e instanceof Error
+          ? e.message
+          : 'Unable to create account.'
+      setError(msg)
+      showToast({ type: 'error', title: 'Registration failed', message: msg })
     } finally {
       setPending(false)
     }
@@ -217,11 +306,12 @@ export function SignupForm({
     try {
       await authApi.startGoogleAuth()
     } catch (e) {
-      setError(
+      const msg =
         e instanceof Error
           ? e.message
           : 'Google authentication is unavailable.'
-      )
+      setError(msg)
+      showToast({ type: 'error', title: 'Google Sign-In', message: msg })
       setPending(false)
     }
   }
@@ -273,6 +363,7 @@ export function SignupForm({
 
       {(!isAdmin || adminStep !== 'category') && (
         <form
+          ref={formRef}
           noValidate
           onSubmit={handleSubmit}
           className="stagger-item flex flex-col gap-3"
@@ -294,10 +385,39 @@ export function SignupForm({
                 className="stagger-item"
                 style={s(3)}
                 {...form.field('name')}
-                label="Name"
-                icon={User}
+                label="Full Name"
+                icon={IdCard}
                 autoComplete="name"
               />
+
+              <div className="stagger-item" style={s(4)}>
+                <AuthField
+                  {...form.field('username')}
+                  onChange={(event) => {
+                    if (normalizeUsername(event.target.value) !== normalizedUsername) setAvailability(null)
+                    form.field('username').onChange(event)
+                  }}
+                  label="Username"
+                  icon={User}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={20}
+                  aria-describedby={usernameHintId}
+                  disabled={pending}
+                  valid={usernameAvailable}
+                  invalid={usernameTaken}
+                  required
+                />
+                <p
+                  id={usernameHintId}
+                  role="status"
+                  aria-live="polite"
+                  className={`mt-1 text-xs ${usernameTaken ? 'text-destructive' : usernameAvailable ? 'text-secondary' : 'text-muted-foreground'}`}
+                >
+                  {usernameHint}
+                </p>
+              </div>
 
               <AuthField
                 className="stagger-item"
@@ -451,8 +571,13 @@ export function SignupForm({
 
               <div className="stagger-item" style={s(10)}>
                 <EmailButton
+                  disabled={pending}
                   onClick={() => {
-                    setError('Email registration has not been configured yet.')
+                    setError(null)
+                    const emailInput = formRef.current?.querySelector<HTMLInputElement>('input[name="email"]')
+                    emailInput?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    emailInput?.focus({ preventScroll: true })
+                    setStatus('Complete your email, phone and password above to create an account.')
                   }}
                 />
               </div>

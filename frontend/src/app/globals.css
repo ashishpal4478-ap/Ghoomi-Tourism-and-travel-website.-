@@ -449,4 +449,90 @@ input[type="password"]::-ms-clear {
     animation: none;
   }
 }
-  
+
+/* ==========================================
+   GHOOMI LOGIN GLASS ANIMATION SYNC
+   Variation 3 - Soft Curve Slant
+========================================== */
+
+/* Glass card container (keeps children straight & undistorted) */
+.ghoomi-login-glass {
+  position: relative;
+  isolation: isolate;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 480ms var(--auth-ease-out),
+    visibility 0s linear;
+  transition-delay: 380ms, 0s;
+}
+
+/* Separate slanted glass surface behind straight form controls */
+.ghoomi-login-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 24px;
+  border: 1px solid rgba(191, 211, 238, 0.65);
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(248, 251, 255, 0.92) 55%,
+    rgba(241, 246, 255, 0.9) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 20px 46px -14px rgba(37, 99, 235, 0.16),
+    0 8px 22px -10px rgba(15, 23, 42, 0.06),
+    inset 0 1px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1px 3px rgba(148, 163, 184, 0.1);
+  transform: none;
+  transform-origin: center center;
+}
+
+@media (min-width: 768px) {
+  .ghoomi-login-glass::before {
+    inset: 0 -4px;
+    border-radius: 26px;
+    transform: skewX(-5deg);
+  }
+}
+
+@media (min-width: 1024px) {
+  .ghoomi-login-glass::before {
+    inset: 0 -8px;
+    border-radius: 28px;
+    transform: skewX(-8deg);
+  }
+}
+
+/* Login form becomes inactive */
+.ghoomi-auth-form[data-active='false'] .ghoomi-login-glass {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 240ms ease-out,
+    visibility 0s linear 240ms;
+  transition-delay: 0s, 240ms;
+}
+
+/* Initial page-load animation */
+.auth-intro .ghoomi-auth-form[data-active='true'] .ghoomi-login-glass {
+  animation: auth-fade 640ms var(--auth-ease-out) 220ms backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghoomi-login-glass,
+  .ghoomi-auth-form[data-active='false'] .ghoomi-login-glass {
+    transition: none;
+    animation: none;
+  }
+
+  .auth-intro .ghoomi-auth-form[data-active='true'] .ghoomi-login-glass {
+    animation: none;
+  }
+}

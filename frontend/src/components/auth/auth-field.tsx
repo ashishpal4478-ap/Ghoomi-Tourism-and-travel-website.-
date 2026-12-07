@@ -10,17 +10,24 @@ type AuthFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'placeholder'>
   error?: string
   valid?: boolean
   invalid?: boolean
+  sizeVariant?: 'default' | 'large'
 }
 
-export function FieldMessage({ id, message }: { id: string; message?: string }) {
+export function FieldMessage({ id, message, large = false }: { id: string; message?: string; large?: boolean }) {
   const [shown, setShown] = useState(message)
   if (message && message !== shown) setShown(message)
 
   return (
     <div className="field-message" data-show={Boolean(message)} aria-hidden={!message}>
       <div className="min-h-0 overflow-hidden">
-        <p id={id} className="flex items-center gap-1 pt-1.5 text-[11px] font-medium text-destructive">
-          <CircleAlert aria-hidden="true" className="size-3 shrink-0" />
+        <p
+          id={id}
+          className={cn(
+            'flex items-center gap-1 pt-1.5 font-medium text-destructive',
+            large ? 'text-xs' : 'text-[11px]',
+          )}
+        >
+          <CircleAlert aria-hidden="true" className={cn('shrink-0', large ? 'size-3.5' : 'size-3')} />
           {shown}
         </p>
       </div>
@@ -37,6 +44,7 @@ export function AuthField({
   type = 'text',
   className,
   style,
+  sizeVariant = 'default',
   'aria-describedby': describedBy,
   ...props
 }: AuthFieldProps) {
@@ -44,6 +52,7 @@ export function AuthField({
   const errorId = `${id}-error`
   const [revealed, setRevealed] = useState(false)
   const isPassword = type === 'password'
+  const large = sizeVariant === 'large'
   const state = error || invalid ? 'error' : valid ? 'valid' : 'idle'
 
   return (
@@ -57,10 +66,12 @@ export function AuthField({
           aria-invalid={state === 'error'}
           aria-describedby={cn(error && errorId, describedBy) || undefined}
           className={cn(
-            'peer h-12 w-full border-0 border-b bg-transparent pt-4 text-sm text-foreground outline-none transition-[border-color] duration-300',
-            isPassword ? 'pr-14' : 'pr-8',
+            'peer w-full border-0 border-b bg-transparent pt-4 text-foreground outline-none transition-[border-color] duration-300',
+            large ? 'h-[50px] text-[15px]' : 'h-12 text-sm',
+            isPassword ? (large ? 'pr-16' : 'pr-14') : 'pr-8',
             'border-foreground/20 hover:border-foreground/35 focus:border-foreground/10',
             'data-[state=error]:border-destructive/60 data-[state=valid]:border-secondary/50',
+            large && '[&:-webkit-autofill]:[-webkit-box-shadow:0_0_0_1000px_#f8fafc_inset]',
           )}
           {...props}
         />
@@ -68,9 +79,10 @@ export function AuthField({
           htmlFor={id}
           className={cn(
             'pointer-events-none absolute top-1/2 left-0 origin-left -translate-y-1/2 text-sm text-muted-foreground transition-all duration-300',
-            'peer-focus:top-2 peer-focus:text-[11px] peer-focus:text-primary',
-            'peer-[:not(:placeholder-shown)]:top-2 peer-[:not(:placeholder-shown)]:text-[11px]',
-            'peer-data-[state=error]:text-destructive',
+            large
+              ? 'peer-focus:top-2 peer-focus:text-xs peer-[:not(:placeholder-shown)]:top-2 peer-[:not(:placeholder-shown)]:text-xs'
+              : 'peer-focus:top-2 peer-focus:text-[11px] peer-[:not(:placeholder-shown)]:top-2 peer-[:not(:placeholder-shown)]:text-[11px]',
+            'peer-focus:text-primary peer-data-[state=error]:text-destructive',
           )}
         >
           {label}
@@ -82,12 +94,18 @@ export function AuthField({
 
         <span
           aria-hidden="true"
-          className={cn('absolute bottom-3 size-4', isPassword ? 'right-7' : 'right-0.5')}
+          className={cn(
+            'pointer-events-none absolute bottom-3',
+            large ? 'size-[18px]' : 'size-4',
+            isPassword ? (large ? 'right-10' : 'right-7') : 'right-0.5',
+          )}
         >
           {!isPassword && (
             <Icon
+              strokeWidth={1.8}
               className={cn(
-                'absolute inset-0 size-4 text-muted-foreground transition-[opacity,scale] duration-300',
+                'absolute inset-0 text-muted-foreground transition-[opacity,scale] duration-300',
+                large ? 'size-[18px]' : 'size-4',
                 state === 'valid' ? 'scale-50 opacity-0' : 'scale-100 opacity-100',
                 state === 'error' && 'text-destructive/80',
               )}
@@ -96,7 +114,8 @@ export function AuthField({
           <Check
             strokeWidth={2.5}
             className={cn(
-              'absolute inset-0 size-4 text-secondary transition-[opacity,scale] duration-300',
+              'absolute inset-0 text-secondary transition-[opacity,scale] duration-300',
+              large ? 'size-[18px]' : 'size-4',
               state === 'valid' ? 'scale-100 opacity-100' : 'scale-50 opacity-0',
             )}
           />
@@ -108,13 +127,16 @@ export function AuthField({
             onClick={() => setRevealed((v) => !v)}
             aria-label={revealed ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
             aria-pressed={revealed}
-            className="absolute right-0 bottom-2.5 rounded p-0.5 text-muted-foreground transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+            className={cn(
+              'absolute right-0 text-muted-foreground transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-2 focus-visible:outline-primary',
+              large ? 'bottom-0 flex size-10 items-center justify-center rounded-md' : 'bottom-2.5 rounded p-0.5',
+            )}
           >
-            {revealed ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {revealed ? <EyeOff className={large ? 'size-[18px]' : 'size-4'} /> : <Eye className={large ? 'size-[18px]' : 'size-4'} />}
           </button>
         )}
       </div>
-      <FieldMessage id={errorId} message={error} />
+      <FieldMessage id={errorId} message={error} large={large} />
     </div>
   )
 }
