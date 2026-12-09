@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const { EMAIL_REGEX, PHONE_E164_REGEX, isSafeIntegerMinor } = require('../utils/normalize')
 
 const passengerSchema = new mongoose.Schema(
   {
@@ -54,13 +55,13 @@ const bookingSchema = new mongoose.Schema(
       required: [true, 'Customer email is required'],
       trim: true,
       lowercase: true,
-      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Invalid customer email'],
+      match: [EMAIL_REGEX, 'Invalid customer email'],
     },
     customerPhone: {
       type: String,
       required: [true, 'Customer phone is required'],
       trim: true,
-      match: [/^\+?[1-9]\d{9,14}$/, 'Invalid customer phone'],
+      match: [PHONE_E164_REGEX, 'Invalid customer phone'],
     },
     travelDate: {
       type: Date,
@@ -105,6 +106,15 @@ const bookingSchema = new mongoose.Schema(
       enum: ['UNPAID', 'VERIFIED_PAID', 'FAILED'],
       default: 'UNPAID',
     },
+    totalAmountMinor: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: {
+        validator: isSafeIntegerMinor,
+        message: 'Amount must be a non-negative integer in paise.',
+      },
+    },
     idempotencyKey: {
       type: String,
       trim: true,
@@ -128,5 +138,8 @@ bookingSchema.index(
   }
 )
 bookingSchema.index({ user: 1, serviceName: 1, destination: 1, travelDate: 1, status: 1 })
+bookingSchema.index({ user: 1, createdAt: -1 })
+bookingSchema.index({ packageId: 1 })
+bookingSchema.index({ status: 1, travelDate: 1 })
 
 module.exports = mongoose.model('Booking', bookingSchema)

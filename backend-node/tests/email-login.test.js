@@ -182,7 +182,14 @@ test(
       assert.equal(replayRes.status, 400)
 
       // Logout revokes session
-      const logoutRes = await request(app).post('/api/v1/auth/logout').set('Cookie', sessionCookies).send({})
+      const xsrfToken = (sessionCookies.find((c) => c.startsWith('XSRF-TOKEN=')) || '')
+        .split(';')[0]
+        .split('=')[1] || ''
+      const logoutRes = await request(app)
+        .post('/api/v1/auth/logout')
+        .set('Cookie', sessionCookies)
+        .set('X-XSRF-TOKEN', xsrfToken)
+        .send({})
       assert.equal(logoutRes.status, 200)
       const staleMe = await request(app).get('/api/v1/auth/me').set('Cookie', sessionCookies)
       assert.equal(staleMe.status, 401)

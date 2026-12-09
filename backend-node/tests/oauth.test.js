@@ -245,9 +245,13 @@ test('Google OAuth2 end-to-end callback, linking, missing-phone partial index, a
     assert.equal(cb1.status, 302)
     assert.equal(cb1.headers.location, 'http://localhost:3000/login?oauth=success')
 
-    const sessionCookie = (cb1.headers['set-cookie'] || []).find((c) => c.startsWith('ghoomi_session='))
+    const cb1Cookies = cb1.headers['set-cookie'] || []
+    const sessionCookie = cb1Cookies.find((c) => c.startsWith('ghoomi_session='))
     assert.ok(sessionCookie)
     assert.ok(sessionCookie.includes('HttpOnly'))
+    const xsrfToken1 = (cb1Cookies.find((c) => c.startsWith('XSRF-TOKEN=')) || '')
+      .split(';')[0]
+      .split('=')[1] || ''
 
     const meRes = await request(app).get('/api/v1/auth/me').set('Cookie', sessionCookie.split(';')[0])
     assert.equal(meRes.status, 200)
@@ -260,7 +264,8 @@ test('Google OAuth2 end-to-end callback, linking, missing-phone partial index, a
     // Phone-less Google OAuth user can update profile without providing a phone number
     const profileUpdate = await request(app)
       .put('/api/v1/users/profile')
-      .set('Cookie', sessionCookie.split(';')[0])
+      .set('Cookie', cb1Cookies)
+      .set('X-XSRF-TOKEN', xsrfToken1)
       .send({
         name: 'Google User One Updated',
         phone: '',
@@ -435,7 +440,7 @@ test('Google OAuth2 end-to-end callback, linking, missing-phone partial index, a
         status: 200,
         async json() {
           return {
-            sub: `sub-popup-${runId}`,
+            sub: `sub-1-${runId}`,
             email: oauthNewEmail1,
             email_verified: true,
             name: 'Popup Google User',

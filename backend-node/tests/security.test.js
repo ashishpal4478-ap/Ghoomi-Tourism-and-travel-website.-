@@ -298,11 +298,16 @@ test('Phase 1 HTTP security controls, negative OTP flows, and booking guards', {
     assert.equal(loginRes.status, 200)
     const cookies = loginRes.headers['set-cookie']
     const sessionCookie = cookies.find((c) => c.startsWith('ghoomi_session=')).split(';')[0]
+    const xsrfPair = cookies.find((c) => c.startsWith('XSRF-TOKEN=')).split(';')[0]
+    const xsrfToken = xsrfPair.split('=')[1]
 
     const meBefore = await request(app).get('/api/v1/auth/me').set('Cookie', sessionCookie)
     assert.equal(meBefore.status, 200)
 
-    const logoutRes = await request(app).post('/api/v1/auth/logout').set('Cookie', sessionCookie)
+    const logoutRes = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Cookie', [sessionCookie, xsrfPair])
+      .set('X-XSRF-TOKEN', xsrfToken)
     assert.equal(logoutRes.status, 200)
 
     const meAfter = await request(app).get('/api/v1/auth/me').set('Cookie', sessionCookie)
@@ -386,7 +391,10 @@ test('Phase 1 HTTP security controls, negative OTP flows, and booking guards', {
     )
     const verifyOk = await request(app).post('/api/v1/auth/password/verify-otp').send({ email, otp: capturedOtp })
     assert.equal(verifyOk.status, 200)
-    const resetCookie = verifyOk.headers['set-cookie'].find((c) => c.startsWith('ghoomi_reset_grant=')).split(';')[0]
+    const verifyCookies = verifyOk.headers['set-cookie'] || []
+    const resetCookie = verifyCookies.find((c) => c.startsWith('ghoomi_reset_grant=')).split(';')[0]
+    const resetXsrfPair = verifyCookies.find((c) => c.startsWith('XSRF-TOKEN=')).split(';')[0]
+    const resetXsrfToken = resetXsrfPair.split('=')[1]
 
     // Replaying same OTP fails
     const replayOtp = await request(app).post('/api/v1/auth/password/verify-otp').send({ email, otp: capturedOtp })
@@ -394,7 +402,8 @@ test('Phase 1 HTTP security controls, negative OTP flows, and booking guards', {
 
     const resetOk = await request(app)
       .post('/api/v1/auth/password/reset')
-      .set('Cookie', resetCookie)
+      .set('Cookie', [resetCookie, resetXsrfPair])
+      .set('X-XSRF-TOKEN', resetXsrfToken)
       .send({ newPassword })
     assert.equal(resetOk.status, 200)
 
@@ -405,7 +414,8 @@ test('Phase 1 HTTP security controls, negative OTP flows, and booking guards', {
     // Replaying reset grant cookie MUST be rejected (401)
     const replayReset = await request(app)
       .post('/api/v1/auth/password/reset')
-      .set('Cookie', resetCookie)
+      .set('Cookie', [resetCookie, resetXsrfPair])
+      .set('X-XSRF-TOKEN', resetXsrfToken)
       .send({ newPassword: 'AnotherPassword@2026!' })
     assert.equal(replayReset.status, 401)
   })
@@ -413,12 +423,17 @@ test('Phase 1 HTTP security controls, negative OTP flows, and booking guards', {
   await t.test('5. Booking past-date rejection, confirmed-cancel guard, and payment 503 guard', async () => {
     const loginRes = await request(app).post('/api/v1/auth/login').send({ email, password: newPassword })
     assert.equal(loginRes.status, 200)
-    const sessionCookie = loginRes.headers['set-cookie'].find((c) => c.startsWith('ghoomi_session=')).split(';')[0]
+    const loginCookies = loginRes.headers['set-cookie'] || []
+    const sessionCookie = loginCookies.find((c) => c.startsWith('ghoomi_session=')).split(';')[0]
+    const xsrfPair = loginCookies.find((c) => c.startsWith('XSRF-TOKEN=')).split(';')[0]
+    const xsrfToken = xsrfPair.split('=')[1]
+    const authCookies = [sessionCookie, xsrfPair]
 
     // Past travelDate -> 400
     const pastBooking = await request(app)
       .post('/api/v1/bookings')
-      .set('Cookie', sessionCookie)
+      .set('Cookie', authCookies)
+      .set('X-XSRF-TOKEN', xsrfToken)
       .send({
         serviceName: 'Past Trip Attempt',
         serviceCategory: 'holiday',
@@ -432,7 +447,8 @@ test('Phase 1 HTTP security controls, negative OTP flows, and booking guards', {
     const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const validBooking = await request(app)
       .post('/api/v1/bookings')
-      .set('Cookie', sessionCookie)
+      .set('Cookie', authCookies)
+      .set('X-XSRF-TOKEN', xsrfToken)
       .send({
         serviceName: 'Jaipur Royal Heritage',
         serviceCategory: 'tour',
@@ -446,12 +462,17 @@ test('Phase 1 HTTP security controls, negative OTP flows, and booking guards', {
     await Booking.updateOne({ _id: bookingId }, { $set: { status: 'CONFIRMED_BY_PROVIDER' } })
     const cancelConfirmed = await request(app)
       .patch(`/api/v1/bookings/${bookingId}/cancel`)
-      .set('Cookie', sessionCookie)
+      .set('Cookie', authCookies)
+      .set('X-XSRF-TOKEN', xsrfToken)
       .send({})
     assert.equal(cancelConfirmed.status, 409)
 
     // Payment execution fail-closed -> 503
-    const payRes = await request(app).post('/api/v1/payments').set('Cookie', sessionCookie).send({ amountPaise: 10000 })
+    const payRes = await request(app)
+      .post('/api/v1/payments')
+      .set('Cookie', authCookies)
+      .set('X-XSRF-TOKEN', xsrfToken)
+      .send({ amountPaise: 10000 })
     assert.equal(payRes.status, 503)
   })
 })

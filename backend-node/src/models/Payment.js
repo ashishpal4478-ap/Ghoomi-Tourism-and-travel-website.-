@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const { isSafeIntegerMinor } = require('../utils/normalize')
 
 const paymentSchema = new mongoose.Schema(
   {
@@ -30,6 +31,10 @@ const paymentSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+      validate: {
+        validator: isSafeIntegerMinor,
+        message: 'Amount must be a non-negative integer in paise.',
+      },
     },
     currency: {
       type: String,
@@ -53,5 +58,7 @@ const paymentSchema = new mongoose.Schema(
 )
 
 paymentSchema.index({ transactionRef: 1 }, { unique: true, name: 'uniq_payment_tx_ref' })
+paymentSchema.index({ user: 1, createdAt: -1 })
+paymentSchema.index({ booking: 1, status: 1 })
 
 module.exports = mongoose.model('Payment', paymentSchema)

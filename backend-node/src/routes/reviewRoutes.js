@@ -1,11 +1,10 @@
 const express = require('express')
-const mongoose = require('mongoose')
 const Review = require('../models/Review')
-const Package = require('../models/Package')
 const { requireDatabase } = require('../middleware/dbReady')
 const { requireAuth } = require('../middleware/auth')
 const { validateBody } = require('../middleware/validate')
 const { createReviewSchema } = require('../utils/schemas')
+const { resolveOptionalPackageId } = require('../utils/packageRef')
 
 const router = express.Router()
 
@@ -40,11 +39,14 @@ router.post('/', requireDatabase, requireAuth, validateBody(createReviewSchema),
   try {
     const { destinationOrService, rating, title, comment, packageId: rawPackageId } = req.validatedBody
 
-    let packageId = null
-    if (rawPackageId && mongoose.Types.ObjectId.isValid(rawPackageId)) {
-      const pkg = await Package.findById(rawPackageId).select('_id')
-      if (pkg) packageId = pkg._id
+    const pkgCheck = await resolveOptionalPackageId(rawPackageId)
+    if (!pkgCheck.ok) {
+      return res.status(pkgCheck.status).json({
+        success: false,
+        message: pkgCheck.message,
+      })
     }
+    const packageId = pkgCheck.packageId
 
     const review = await Review.create({
       user: req.user._id,

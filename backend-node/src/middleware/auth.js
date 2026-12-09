@@ -32,7 +32,7 @@ function signSessionToken(user, rememberMe = false) {
       type: 'session',
     },
     env.jwtSecret,
-    { expiresIn: rememberMe ? env.jwtExpiresIn : '1d' }
+    { algorithm: 'HS256', expiresIn: rememberMe ? env.jwtExpiresIn : '1d' }
   )
 }
 
@@ -40,6 +40,7 @@ function setSessionCookie(res, user, rememberMe = false) {
   const token = signSessionToken(user, rememberMe)
   const maxAgeMs = rememberMe ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000
   res.cookie(SESSION_COOKIE, token, cookieOptions(maxAgeMs, true))
+  setCsrfCookie(res, maxAgeMs)
   return token
 }
 
@@ -102,12 +103,12 @@ function signResetGrantToken(user) {
       type: 'password_reset_grant',
     },
     env.resetTokenSecret,
-    { expiresIn: '10m' }
+    { algorithm: 'HS256', expiresIn: '10m' }
   )
 }
 
 function verifyResetGrantToken(token) {
-  const decoded = jwt.verify(token, env.resetTokenSecret)
+  const decoded = jwt.verify(token, env.resetTokenSecret, { algorithms: ['HS256'] })
   if (!decoded || decoded.type !== 'password_reset_grant' || !decoded.sub) {
     return null
   }
@@ -117,6 +118,7 @@ function verifyResetGrantToken(token) {
 function setResetGrantCookie(res, user) {
   const token = signResetGrantToken(user)
   res.cookie(RESET_GRANT_COOKIE, token, cookieOptions(10 * 60 * 1000, true))
+  setCsrfCookie(res, 10 * 60 * 1000)
   return token
 }
 
@@ -141,7 +143,7 @@ function extractSessionToken(req) {
 }
 
 function verifySessionJwt(token) {
-  const decoded = jwt.verify(token, env.jwtSecret)
+  const decoded = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] })
   if (!decoded || decoded.type !== 'session' || !decoded.sub) {
     return null
   }
@@ -180,6 +182,10 @@ async function requireAuth(req, res, next) {
     }
 
     req.user = user
+    req.authClaims = {
+      iat: typeof decoded.iat === 'number' ? decoded.iat : 0,
+      role: user.role,
+    }
     return next()
   } catch {
     return res.status(401).json({

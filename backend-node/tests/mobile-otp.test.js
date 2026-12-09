@@ -158,7 +158,28 @@ test(
       },
     ])
 
+    await t.test('0. Blocks mobile OTP login endpoints (403, no session) when MOBILE_LOGIN_ENABLED=false', async () => {
+      env.mobileLoginEnabled = false
+      setSmsSenderForTests(async ({ phone, otp, expiryMinutes }) => {
+        sentMessages.push({ phone, otp, expiryMinutes })
+        return { provider: 'msg91', requestId: 'disabled-check' }
+      })
+
+      const sendBlocked = await request(app).post('/api/v1/auth/mobile/send-otp').send({ phone: rawTenDigit })
+      assert.equal(sendBlocked.status, 403)
+      assert.equal(sendBlocked.body.code, 'MOBILE_LOGIN_DISABLED')
+      assert.equal(sentMessages.length, 0)
+
+      const verifyBlocked = await request(app)
+        .post('/api/v1/auth/mobile/verify-otp')
+        .send({ phone: rawTenDigit, otp: '123456' })
+      assert.equal(verifyBlocked.status, 403)
+      assert.equal(verifyBlocked.body.code, 'MOBILE_LOGIN_DISABLED')
+      assert.equal(verifyBlocked.headers['set-cookie'], undefined)
+    })
+
     await t.test('1. Returns 503 when SMS provider credentials are unavailable (never fakes delivery)', async () => {
+      env.mobileLoginEnabled = true
       setSmsSenderForTests(null)
       env.sms.msg91AuthKey = ''
       env.sms.msg91TemplateId = ''
@@ -339,9 +360,13 @@ test(
       assert.equal(usernameLogin.status, 200)
 
       // Changing phone number resets verification and invalidates stored mobileOtp
+      const xsrfToken = (sessionCookies.find((c) => c.startsWith('XSRF-TOKEN=')) || '')
+        .split(';')[0]
+        .split('=')[1] || ''
       const profileRes = await request(app)
         .put('/api/v1/users/profile')
         .set('Cookie', sessionCookies)
+        .set('X-XSRF-TOKEN', xsrfToken)
         .send({ phone: updatedPhone })
       assert.equal(profileRes.status, 200)
       assert.equal(profileRes.body.user.phoneVerified, false)

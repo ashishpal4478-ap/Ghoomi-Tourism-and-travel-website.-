@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test tests/*.test.js",
-    "seed:packages": "node src/scripts/seedPackages.js"
+    "seed:packages": "node src/scripts/seedPackages.js",
+    "seed:destinations": "node src/scripts/seedDestinations.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -19,9 +20,9 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.12.1",
-    "nodemailer": "^6.10.0",
-    "zod": "^3.24.2"
+    "mongoose": "^9.13.3",
+    "nodemailer": "^10.6.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "supertest": "^7.0.0"

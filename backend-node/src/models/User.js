@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const { EMAIL_REGEX, USERNAME_REGEX, PHONE_E164_REGEX } = require('../utils/normalize')
 
 const businessDetailsSchema = new mongoose.Schema(
   {
@@ -51,7 +52,7 @@ const userSchema = new mongoose.Schema(
       default: undefined,
       minlength: [4, 'Username must contain at least 4 characters'],
       maxlength: [20, 'Username cannot exceed 20 characters'],
-      match: [/^[a-z0-9._]{4,20}$/, 'Use only letters, numbers, underscores and dots'],
+      match: [USERNAME_REGEX, 'Use only letters, numbers, underscores and dots'],
     },
     email: {
       type: String,
@@ -59,14 +60,14 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
       maxlength: [254, 'Email must not exceed 254 characters'],
-      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please enter a valid email address'],
+      match: [EMAIL_REGEX, 'Please enter a valid email address'],
     },
     phone: {
       type: String,
       trim: true,
       default: undefined,
       maxlength: [20, 'Mobile number must not exceed 20 characters'],
-      match: [/^\+?[1-9]\d{9,14}$/, 'Please enter a valid mobile number'],
+      match: [PHONE_E164_REGEX, 'Please enter a valid mobile number'],
     },
     phoneVerified: {
       type: Boolean,
@@ -99,6 +100,22 @@ const userSchema = new mongoose.Schema(
     emailVerifiedAt: {
       type: Date,
       default: null,
+    },
+    pendingEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: [254, 'Email must not exceed 254 characters'],
+      match: [EMAIL_REGEX, 'Please enter a valid email address'],
+      default: undefined,
+    },
+    pendingEmailOtp: {
+      type: otpRecordSchema,
+      default: undefined,
+    },
+    emailChangeStepUpOtp: {
+      type: otpRecordSchema,
+      default: undefined,
     },
     avatarUrl: {
       type: String,
@@ -192,6 +209,7 @@ userSchema.index(
     name: 'uniq_user_google_sub',
   }
 )
+userSchema.index({ isActive: 1, role: 1 })
 
 userSchema.methods.toSafeJSON = function toSafeJSON() {
   return {

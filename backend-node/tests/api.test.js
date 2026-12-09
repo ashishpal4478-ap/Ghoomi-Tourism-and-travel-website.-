@@ -173,6 +173,11 @@ test('Live MongoDB Atlas end-to-end suite (requires valid MONGODB_URI in backend
     cookieA = good.headers['set-cookie']
   })
 
+  const xsrf = (cookies) => {
+    const pair = (cookies || []).find((c) => c.startsWith('XSRF-TOKEN='))
+    return pair ? pair.split(';')[0].split('=')[1] : ''
+  }
+
   await t.test('6, 7 & 8. Forgot password, OTP verification, and password reset', async () => {
     const forgot = await request(app).post('/api/v1/auth/password/forgot').send({ email: emailA })
     assert.equal(forgot.status, 200)
@@ -189,6 +194,7 @@ test('Live MongoDB Atlas end-to-end suite (requires valid MONGODB_URI in backend
     const reset = await request(app)
       .post('/api/v1/auth/password/reset')
       .set('Cookie', resetCookie)
+      .set('X-XSRF-TOKEN', xsrf(resetCookie))
       .send({ newPassword })
     assert.equal(reset.status, 200)
 
@@ -209,15 +215,16 @@ test('Live MongoDB Atlas end-to-end suite (requires valid MONGODB_URI in backend
     const update = await request(app)
       .put('/api/v1/users/profile')
       .set('Cookie', cookieA)
+      .set('X-XSRF-TOKEN', xsrf(cookieA))
       .send({
         name: 'Satyam Mishra Updated',
-        email: updatedEmailA,
+        email: emailA,
         preferences: { preferredCity: 'Jaipur', travelStyle: 'adventure' },
       })
     assert.equal(update.status, 200)
     assert.equal(update.body.message, 'Data updated successfully!')
     assert.equal(update.body.user.id, userAId)
-    assert.equal(update.body.user.email, updatedEmailA)
+    assert.equal(update.body.user.email, emailA)
     assert.equal(update.body.user.preferences.preferredCity, 'Jaipur')
 
     const count = await User.countDocuments({ _id: userAId })
@@ -248,7 +255,7 @@ test('Live MongoDB Atlas end-to-end suite (requires valid MONGODB_URI in backend
       serviceName: 'Kashmir Alpine Escape',
       serviceCategory: 'holiday',
       customerName: 'Satyam Mishra Updated',
-      customerEmail: updatedEmailA,
+      customerEmail: emailA,
       customerPhone: phoneA,
       travelDate: '2026-12-25',
       pickupLocation: 'Delhi',
@@ -257,12 +264,20 @@ test('Live MongoDB Atlas end-to-end suite (requires valid MONGODB_URI in backend
       idempotencyKey: `idem-${runId}`,
     }
 
-    const created = await request(app).post('/api/v1/bookings').set('Cookie', cookieA).send(payload)
+    const created = await request(app)
+      .post('/api/v1/bookings')
+      .set('Cookie', cookieA)
+      .set('X-XSRF-TOKEN', xsrf(cookieA))
+      .send(payload)
     assert.equal(created.status, 201)
     assert.equal(created.body.message, 'Booking submitted successfully!')
     bookingId = created.body.booking._id
 
-    const dup = await request(app).post('/api/v1/bookings').set('Cookie', cookieA).send(payload)
+    const dup = await request(app)
+      .post('/api/v1/bookings')
+      .set('Cookie', cookieA)
+      .set('X-XSRF-TOKEN', xsrf(cookieA))
+      .send(payload)
     assert.equal(dup.status, 409)
 
     const crossRead = await request(app).get(`/api/v1/bookings/${bookingId}`).set('Cookie', cookieB)
@@ -279,12 +294,16 @@ test('Live MongoDB Atlas end-to-end suite (requires valid MONGODB_URI in backend
     })
     assert.equal(contactRes.status, 201)
 
-    const reviewRes = await request(app).post('/api/v1/reviews').set('Cookie', cookieA).send({
-      destinationOrService: 'Kashmir Alpine Escape',
-      rating: 5,
-      title: 'Smooth booking flow',
-      comment: 'Great experience planning our winter trip.',
-    })
+    const reviewRes = await request(app)
+      .post('/api/v1/reviews')
+      .set('Cookie', cookieA)
+      .set('X-XSRF-TOKEN', xsrf(cookieA))
+      .send({
+        destinationOrService: 'Kashmir Alpine Escape',
+        rating: 5,
+        title: 'Smooth booking flow',
+        comment: 'Great experience planning our winter trip.',
+      })
     assert.equal(reviewRes.status, 201)
   })
 

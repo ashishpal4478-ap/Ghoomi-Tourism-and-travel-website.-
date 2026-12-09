@@ -1,6 +1,6 @@
 const crypto = require('crypto')
 const env = require('../config/env')
-const { CSRF_COOKIE } = require('./auth')
+const { CSRF_COOKIE, SESSION_COOKIE, RESET_GRANT_COOKIE } = require('./auth')
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -64,9 +64,12 @@ function csrfAndOriginGuard(req, res, next) {
   }
 
   const csrfCookie = req.cookies && req.cookies[CSRF_COOKIE]
-  if (csrfCookie) {
+  const hasCookieCredential = Boolean(
+    req.cookies && (req.cookies[SESSION_COOKIE] || req.cookies[RESET_GRANT_COOKIE])
+  )
+  if (csrfCookie || hasCookieCredential) {
     const csrfHeader = req.headers['x-xsrf-token']
-    if (!safeTokenEquals(csrfCookie, csrfHeader)) {
+    if (!csrfCookie || !safeTokenEquals(csrfCookie, csrfHeader)) {
       return res.status(403).json({
         success: false,
         message: 'Invalid or missing CSRF token.',

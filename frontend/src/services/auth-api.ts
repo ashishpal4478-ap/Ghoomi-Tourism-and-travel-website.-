@@ -97,13 +97,45 @@ function getCsrfToken(): string {
   return match ? decodeURIComponent(match[1]) : ''
 }
 
+let pendingCsrfFetch: Promise<string> | null = null
+
+async function ensureCsrfToken(apiBase: string): Promise<string> {
+  const existing = getCsrfToken()
+  if (existing) return existing
+  if (typeof window === 'undefined') return ''
+  if (!pendingCsrfFetch) {
+    pendingCsrfFetch = fetch(`${apiBase}/auth/csrf`, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    })
+      .then(() => getCsrfToken())
+      .catch(() => '')
+      .finally(() => {
+        pendingCsrfFetch = null
+      })
+  }
+  return pendingCsrfFetch
+}
+
+export function clearTransientAuthStorage(): void {
+  if (typeof window === 'undefined') return
+  try {
+    sessionStorage.removeItem('ghoomi-signup-email')
+    sessionStorage.removeItem('ghoomi-signup-resend-until')
+    sessionStorage.removeItem('ghoomi-reset-email')
+  } catch {
+    // Ignore storage access errors in restricted browsing modes
+  }
+}
+
 export async function apiRequest<T extends ApiSuccess>(
   path: string,
   options: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; payload?: object; signal?: AbortSignal } = {}
 ): Promise<T> {
   const apiBase = getApiBase()
   const method = options.method || (options.payload ? 'POST' : 'GET')
-  const csrfToken = method !== 'GET' ? getCsrfToken() : ''
+  const csrfToken = method !== 'GET' ? await ensureCsrfToken(apiBase) : ''
 
   const headers: Record<string, string> = {}
   if (options.payload) headers['Content-Type'] = 'application/json'
@@ -145,7 +177,12 @@ export async function apiRequest<T extends ApiSuccess>(
 }
 
 export const authApi = {
-  login: (input: LoginInput) => apiRequest<AuthResponse>('/auth/login', { method: 'POST', payload: input }),
+  initCsrf: () => apiRequest<ApiSuccess>('/auth/csrf', { method: 'GET' }),
+  login: async (input: LoginInput) => {
+    const res = await apiRequest<AuthResponse>('/auth/login', { method: 'POST', payload: input })
+    clearTransientAuthStorage()
+    return res
+  },
   register: (input: RegistrationInput) => apiRequest<RegisterResponse>('/auth/register', { method: 'POST', payload: input }),
   checkUsernameAvailability: (username: string, signal?: AbortSignal) => {
     const params = new URLSearchParams({ username: username.trim().toLowerCase() })
@@ -184,7 +221,10 @@ export const authApi = {
       method: 'POST',
       payload: { phone, otp },
     }),
-  logout: () => apiRequest<ApiSuccess>('/auth/logout', { method: 'POST', payload: {} }),
+  logout: async () => {
+    clearTransientAuthStorage()
+    return apiRequest<ApiSuccess>('/auth/logout', { method: 'POST', payload: {} })
+  },
   me: () => apiRequest<AuthResponse>('/auth/me', { method: 'GET' }),
   forgotPassword: (email: string) =>
     apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/auth/password/forgot', {
@@ -215,7 +255,10 @@ export const authApi = {
     } catch {
       throw new AuthApiError('Authentication provider returned an invalid URL.')
     }
-    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === 'localhost')) {
+    if (
+      !(url.protocol === 'https:' && url.hostname === 'accounts.google.com') &&
+      !(url.protocol === 'http:' && url.hostname === 'localhost')
+    ) {
       throw new AuthApiError('Authentication provider returned an unsafe URL.')
     }
     if (options.redirect === false) {

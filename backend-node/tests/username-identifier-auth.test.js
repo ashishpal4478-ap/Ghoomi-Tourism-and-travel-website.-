@@ -348,9 +348,13 @@ test(
       assert.equal(verifiedMobile.body.user.phoneVerified, true)
 
       const cookies = verifiedMobile.headers['set-cookie'] || []
+      const xsrfToken = (cookies.find((c) => c.startsWith('XSRF-TOKEN=')) || '')
+        .split(';')[0]
+        .split('=')[1] || ''
       const profileUpdate = await request(app)
         .put('/api/v1/users/profile')
         .set('Cookie', cookies)
+        .set('X-XSRF-TOKEN', xsrfToken)
         .send({ phone: updatedPhoneA })
       assert.equal(profileUpdate.status, 200)
       assert.equal(profileUpdate.body.user.phoneVerified, false)

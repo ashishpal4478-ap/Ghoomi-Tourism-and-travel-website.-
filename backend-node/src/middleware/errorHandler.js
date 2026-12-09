@@ -7,6 +7,13 @@ function errorHandler(err, _req, res, _next) {
     })
   }
 
+  if (err && err.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid resource identifier.',
+    })
+  }
+
   if (err && err.code === 11000) {
     return res.status(409).json({
       success: false,

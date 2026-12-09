@@ -67,9 +67,47 @@ const OTP_COOLDOWN_SECONDS = 60
 const OTP_MAX_ATTEMPTS = 5
 const DUMMY_PASSWORD_HASH = '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy'
 
+const sharedUnknownCooldowns = new Map()
+
+function getUnknownCooldownRemaining(purpose, identifier, now = Date.now()) {
+  const key = `${purpose}:${String(identifier || '').trim().toLowerCase()}`
+  const untilMs = sharedUnknownCooldowns.get(key)
+  if (!untilMs || untilMs <= now) {
+    sharedUnknownCooldowns.delete(key)
+    return 0
+  }
+  return Math.max(1, Math.ceil((untilMs - now) / 1000))
+}
+
+function recordUnknownCooldown(purpose, identifier, now = Date.now()) {
+  if (sharedUnknownCooldowns.size > 5000) {
+    for (const [k, exp] of sharedUnknownCooldowns.entries()) {
+      if (exp <= now) sharedUnknownCooldowns.delete(k)
+    }
+  }
+  const key = `${purpose}:${String(identifier || '').trim().toLowerCase()}`
+  sharedUnknownCooldowns.set(key, now + OTP_COOLDOWN_SECONDS * 1000)
+}
+
+async function equalizeOtpTiming() {
+  await bcrypt.hash('000000', 10).catch(() => {})
+}
+
 function isMobilePasswordLoginReady() {
   if (!env.mobileLoginEnabled) return false
   return env.nodeEnv === 'test' || isSmsConfigured()
+}
+
+function requireMobileLoginEnabled(_req, res, next) {
+  if (!env.mobileLoginEnabled) {
+    return res.status(403).json({
+      success: false,
+      code: 'MOBILE_LOGIN_DISABLED',
+      message:
+        'Mobile number login is currently disabled until SMS OTP provider credentials are configured. Please sign in with your email or username.',
+    })
+  }
+  return next()
 }
 
 async function generateOtpRecord(now = Date.now(), expiryMs = OTP_EXPIRY_MS) {
@@ -362,6 +400,16 @@ router.post(
 
       const user = await User.findOne({ email }).select('+signupOtp.otpHash')
       if (!user || user.isActive || user.verificationStatus !== 'PENDING_EMAIL') {
+        const remainingSec = getUnknownCooldownRemaining('signup_resend', email)
+        if (remainingSec > 0) {
+          return res.status(429).json({
+            success: false,
+            message: `Please wait ${remainingSec}s before requesting another OTP.`,
+            retryAfterSeconds: remainingSec,
+          })
+        }
+        recordUnknownCooldown('signup_resend', email)
+        await equalizeOtpTiming()
         return res.status(200).json(genericSuccess)
       }
 
@@ -534,6 +582,16 @@ function createChannelOtpHandlers({
 
       const user = await User.findOne({ [queryField]: lookupVal }).select(`+${fieldName}.otpHash`)
       if (!user || !user.isActive || user.verificationStatus === 'PENDING_EMAIL') {
+        const remainingSec = getUnknownCooldownRemaining(fieldName, lookupVal)
+        if (remainingSec > 0) {
+          return res.status(429).json({
+            success: false,
+            message: `Please wait ${remainingSec}s before requesting another OTP.`,
+            retryAfterSeconds: remainingSec,
+          })
+        }
+        recordUnknownCooldown(fieldName, lookupVal)
+        await equalizeOtpTiming()
         return res.status(200).json(genericResponse)
       }
 
@@ -668,6 +726,7 @@ router.post(
 router.post(
   '/mobile/send-otp',
   otpLimiter,
+  requireMobileLoginEnabled,
   requireDatabase,
   validateBody(mobileOtpSendSchema),
   mobileOtpHandlers.sendHandler
@@ -676,6 +735,7 @@ router.post(
 router.post(
   '/mobile/verify-otp',
   otpLimiter,
+  requireMobileLoginEnabled,
   requireDatabase,
   validateBody(mobileOtpVerifySchema),
   mobileOtpHandlers.verifyHandler
@@ -733,6 +793,16 @@ router.post(
 
       const user = await User.findOne({ email })
       if (!user || !user.isActive) {
+        const remainingSec = getUnknownCooldownRemaining('password_reset', email)
+        if (remainingSec > 0) {
+          return res.status(429).json({
+            success: false,
+            message: `Please wait ${remainingSec}s before requesting another OTP.`,
+            retryAfterSeconds: remainingSec,
+          })
+        }
+        recordUnknownCooldown('password_reset', email)
+        await equalizeOtpTiming()
         return res.status(200).json(genericForgotResponse)
       }
 
@@ -988,6 +1058,8 @@ router.get('/oauth/google/callback', authLimiter, requireDatabase, async (req, r
       'OAUTH_USERINFO_FAILED',
       'OAUTH_EMAIL_MISSING',
       'OAUTH_EMAIL_UNVERIFIED',
+      'OAUTH_SUB_MISSING',
+      'OAUTH_SUBJECT_MISMATCH',
     ])
     const safeMessage =
       err && allowedCodes.has(err.code)
@@ -1008,5 +1080,12 @@ router.get('/oauth/google/callback', authLimiter, requireDatabase, async (req, r
     )
   }
 })
+
+router.generateOtpRecord = generateOtpRecord
+router.getCooldownRemainingSeconds = getCooldownRemainingSeconds
+router.verifyUserOtpField = verifyUserOtpField
+router.OTP_EXPIRY_MS = OTP_EXPIRY_MS
+router.MOBILE_OTP_EXPIRY_MS = MOBILE_OTP_EXPIRY_MS
+router.OTP_COOLDOWN_SECONDS = OTP_COOLDOWN_SECONDS
 
 module.exports = router

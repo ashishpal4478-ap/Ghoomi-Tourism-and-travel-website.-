@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const { EMAIL_REGEX, PHONE_E164_REGEX } = require('../utils/normalize')
 
 const contactMessageSchema = new mongoose.Schema(
   {
@@ -20,13 +21,13 @@ const contactMessageSchema = new mongoose.Schema(
       required: [true, 'Email is required'],
       trim: true,
       lowercase: true,
-      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please enter a valid email address'],
+      match: [EMAIL_REGEX, 'Please enter a valid email address'],
     },
     phone: {
       type: String,
       required: [true, 'Mobile number is required'],
       trim: true,
-      match: [/^\+?[1-9]\d{9,14}$/, 'Please enter a valid mobile number'],
+      match: [PHONE_E164_REGEX, 'Please enter a valid mobile number'],
     },
     subject: {
       type: String,
@@ -54,5 +55,7 @@ const contactMessageSchema = new mongoose.Schema(
 )
 
 contactMessageSchema.index({ createdAt: -1 })
+contactMessageSchema.index({ status: 1, createdAt: -1 })
+contactMessageSchema.index({ user: 1, createdAt: -1 })
 
 module.exports = mongoose.model('ContactMessage', contactMessageSchema)

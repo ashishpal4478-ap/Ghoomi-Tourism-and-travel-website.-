@@ -157,14 +157,21 @@ async function fetchGoogleUserInfo({ accessToken }) {
     throw err
   }
 
-  if (profile.email_verified === false) {
+  if (profile.email_verified !== true) {
     const err = new Error('Your Google account email address is not verified.')
     err.code = 'OAUTH_EMAIL_UNVERIFIED'
     throw err
   }
 
+  const sub = typeof profile.sub === 'string' ? profile.sub.trim() : ''
+  if (!sub) {
+    const err = new Error('Google account did not provide a valid subject identifier.')
+    err.code = 'OAUTH_SUB_MISSING'
+    throw err
+  }
+
   return {
-    sub: typeof profile.sub === 'string' ? profile.sub.trim() : undefined,
+    sub,
     email,
     name: sanitizeText(profile.name || '', 120) || email.split('@')[0],
     picture: typeof profile.picture === 'string' ? profile.picture.trim().slice(0, 1000) : '',
@@ -189,11 +196,25 @@ async function processGoogleOAuthUser({ sub, email, name, picture }) {
 
   const cleanName = sanitizeText(name || '', 120) || normalizedEmail.split('@')[0]
   const cleanPicture = typeof picture === 'string' ? picture.trim().slice(0, 1000) : ''
-  const cleanSub = typeof sub === 'string' && sub.trim() ? sub.trim() : undefined
+  const cleanSub = typeof sub === 'string' && sub.trim() ? sub.trim() : ''
+  if (!cleanSub) {
+    const err = new Error('Google account did not provide a valid subject identifier.')
+    err.code = 'OAUTH_SUB_MISSING'
+    throw err
+  }
 
-  let user = await User.findOne({ email: normalizedEmail }).select('+passwordHash')
+  let user = await User.findOne({ googleSub: cleanSub }).select('+passwordHash')
+  if (!user) {
+    user = await User.findOne({ email: normalizedEmail }).select('+passwordHash')
+  }
 
   if (user) {
+    if (user.googleSub && user.googleSub !== cleanSub) {
+      const err = new Error('This email is already linked to a different Google account.')
+      err.code = 'OAUTH_SUBJECT_MISMATCH'
+      throw err
+    }
+
     const isPendingEmailVerification = !user.isActive && user.verificationStatus === 'PENDING_EMAIL'
     if (!user.isActive && !isPendingEmailVerification) {
       const err = new Error('Your account has been deactivated. Please contact support.')
@@ -205,6 +226,11 @@ async function processGoogleOAuthUser({ sub, email, name, picture }) {
       user.isActive = true
       user.verificationStatus = 'VERIFIED'
       user.signupOtp = undefined
+    }
+
+    if (user.pendingEmail === normalizedEmail) {
+      user.pendingEmail = undefined
+      user.pendingEmailOtp = undefined
     }
 
     if (!user.emailVerifiedAt) {

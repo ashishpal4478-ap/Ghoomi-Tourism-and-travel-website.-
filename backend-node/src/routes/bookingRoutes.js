@@ -3,13 +3,14 @@ const express = require('express')
 const mongoose = require('mongoose')
 
 const Booking = require('../models/Booking')
-const Package = require('../models/Package')
 const Notification = require('../models/Notification')
+const env = require('../config/env')
 const { requireDatabase } = require('../middleware/dbReady')
 const { requireAuth } = require('../middleware/auth')
 const { validateBody } = require('../middleware/validate')
 const { createBookingSchema } = require('../utils/schemas')
 const { sanitizeText } = require('../utils/normalize')
+const { resolveOptionalPackageId } = require('../utils/packageRef')
 
 const router = express.Router()
 
@@ -105,11 +106,20 @@ router.post('/', requireDatabase, requireAuth, validateBody(createBookingSchema)
       })
     }
 
-    let packageId = null
-    if (body.packageId && mongoose.Types.ObjectId.isValid(body.packageId)) {
-      const pkgExists = await Package.findById(body.packageId).select('_id')
-      if (pkgExists) packageId = pkgExists._id
+    const pkgCheck = await resolveOptionalPackageId(body.packageId)
+    if (!pkgCheck.ok) {
+      return res.status(pkgCheck.status).json({
+        success: false,
+        message: pkgCheck.message,
+      })
     }
+    const packageId = pkgCheck.packageId
+    const pkgUnitMinor = pkgCheck.packageDoc
+      ? Number.isInteger(pkgCheck.packageDoc.estimatedPriceMinor) && pkgCheck.packageDoc.estimatedPriceMinor >= 0
+        ? pkgCheck.packageDoc.estimatedPriceMinor
+        : Math.round((Number(pkgCheck.packageDoc.estimatedPriceInr) || 0) * 100)
+      : 0
+    const computedTotalAmountMinor = pkgUnitMinor * travellerCount
 
     const passengers = Array.isArray(body.passengers)
       ? body.passengers
@@ -166,6 +176,7 @@ router.post('/', requireDatabase, requireAuth, validateBody(createBookingSchema)
       notes,
       status: 'PENDING_REVIEW',
       paymentStatus: 'UNPAID',
+      totalAmountMinor: computedTotalAmountMinor,
       idempotencyKey,
     })
 
@@ -176,7 +187,11 @@ router.post('/', requireDatabase, requireAuth, validateBody(createBookingSchema)
       type: 'BOOKING',
       title: `Booking request ${booking.bookingCode} received`,
       message: `Your request for ${booking.serviceName} to ${booking.destination} is saved as pending review.`,
-    }).catch(() => {})
+    }).catch((notifErr) => {
+      if (env.nodeEnv !== 'test') {
+        console.warn('[BOOKINGS] Failed to create booking notification:', notifErr?.message || 'Unknown error')
+      }
+    })
 
     return res.status(201).json({
       success: true,

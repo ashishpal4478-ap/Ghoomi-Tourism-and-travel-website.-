@@ -93,11 +93,12 @@ npm --prefix frontend install
 ## 4. MongoDB Setup, Package Seeding & Run Commands
 
 1. **Start MongoDB** (ensure local MongoDB service is running or Atlas URI is configured in `backend-node/.env`).
-2. **Seed Starter Packages (Insert-Only / Idempotent):**
+2. **Seed Starter Packages & Destinations (Insert-Only / Idempotent):**
    ```bash
    npm --prefix backend-node run seed:packages
+   npm --prefix backend-node run seed:destinations
    ```
-   Seeds 3 `PLANNING_ONLY` starter packages (`kashmir-alpine-escape-5d`, `goa-coastal-retreat-4d`, `jaipur-heritage-stay-3d`) into `packages` if absent.
+   Seeds 3 `PLANNING_ONLY` starter packages (`kashmir-alpine-escape-5d`, `goa-coastal-retreat-4d`, `jaipur-heritage-stay-3d`) into `packages` and 6 Indian destinations + 12 curated places (`RESTAURANT`, `ATTRACTION`, `ACTIVITY`) into `destinations`/`places` if absent.
 3. **Run Backend API (`:5000`):**
    ```bash
    npm --prefix backend-node run dev
@@ -129,15 +130,19 @@ npm --prefix frontend install
 | **Signup Email OTP** | `POST /auth/signup/verify-otp`, `POST /auth/signup/resend-otp` | `otpLimiter`, 10m expiry, 60s cooldown, 5 attempts |
 | **Password Recovery** | `POST /auth/password/forgot`, `/verify-otp`, `/reset` | `otpLimiter` / `authLimiter`, `ghoomi_reset_grant` `HttpOnly` cookie |
 | **Passwordless Email** | `POST /auth/email/send-otp`, `POST /auth/email/verify-otp` | `otpLimiter`, 10m expiry, 60s cooldown, 5 attempts, SMTP rollback |
-| **Mobile SMS OTP** | `POST /auth/mobile/send-otp`, `POST /auth/mobile/verify-otp` | `otpLimiter`, 5m expiry, 60s cooldown, 5 attempts, MSG91 (`503` if unconfigured) |
-| **Google OAuth2** | `GET /auth/oauth/google`, `POST /auth/oauth/google/start`, `GET /auth/oauth/google/callback` | Timing-safe state cookie; supports redirect + popup `/oauth/complete` |
-| **User Profile** | `GET/PUT/PATCH /users/profile` | `requireAuth`, resets `phoneVerified` if `phone` changes |
-| **Packages** | `GET /packages` | Public (`?category=`) |
-| **Bookings** | `GET /bookings`, `GET /bookings/:id`, `POST /bookings`, `PATCH /bookings/:id/cancel` | `requireAuth`, owner-scoped, idempotency key, past-date & confirmed-cancel guards |
-| **Reviews** | `GET /reviews`, `POST /reviews` | Public `GET`; `requireAuth` for `POST` |
-| **Contact** | `POST /contact` | `optionalAuth` |
+| **Mobile SMS OTP** | `POST /auth/mobile/send-otp`, `POST /auth/mobile/verify-otp` | `otpLimiter`, `403` when `MOBILE_LOGIN_ENABLED=false`; `5m` expiry, `60s` cooldown, `5` attempts (`503` if MSG91 unconfigured) |
+| **Google OAuth2** | `GET /auth/oauth/google`, `POST /auth/oauth/google/start`, `GET /auth/oauth/google/callback` | Timing-safe state cookie, strict `email_verified === true` & `googleSub` match; supports redirect + popup `/oauth/complete` |
+| **User Profile & Safety Book** | `GET/PUT/PATCH /users/profile`, `POST /users/email/change-challenge`, `/email/change-request`, `/email/change-verify`, `POST /users/phone/send-otp`, `/phone/verify-otp`, `/users/travellers*`, `/users/emergency-contacts*` | `requireAuth`, blocks unverified direct email swaps (`403`), local password or Google fresh-auth + step-up OTP, resets `phoneVerified` on `phone` change, owner-scoped (`404`) |
+| **Packages** | `GET /packages`, `GET /packages/:slug` | Public (`?category=`), exposes integer `estimatedPriceMinor` + `estimatedPriceInr` |
+| **Catalog (Phase 3)** | `GET /destinations`, `GET /destinations/:slug`, `GET /destinations/:id/places`, `GET /places`, `GET /places/:id` | Public search/filter/pagination + category/sort validation |
+| **Trips & Budget (Ph 4–5)** | `GET/POST /trips`, `GET/PATCH/DELETE /trips/:id`, `PATCH /trips/:id/preferences`, `/trips/:id/days/:dayId/items*`, `/trips/:id/budget*` | `requireAuth`, owner-scoped (`404`), `<=60` days, `409` optimistic lock (`version`), bounded `preferences`, cascade delete |
+| **Bookings** | `GET /bookings`, `GET /bookings/:id`, `POST /bookings`, `PATCH /bookings/:id/cancel` | `requireAuth`, owner-scoped, idempotency key, `resolveOptionalPackageId`, server-derived `totalAmountMinor`, past-date & confirmed-cancel guards |
+| **Reviews** | `GET /reviews`, `POST /reviews` | Public `GET`; `requireAuth` & `resolveOptionalPackageId` for `POST` |
+| **Contact** | `POST /contact`, `GET /contact/my` | `optionalAuth` for `POST`; `requireAuth` owner inbox for `GET /contact/my` |
 | **Notifications** | `GET /notifications`, `PATCH /notifications/:id/read` | `requireAuth`, owner-scoped |
 | **Payments** | `GET /payments`, `POST /payments` | `requireAuth`; `POST` returns `503` (gateway intentionally unconfigured) |
+| **Safety Resources (Ph 5)** | `GET /safety/resources` | Public; auto-seeds 4 national India emergency resources if empty |
+| **Admin & Providers (Ph 5)** | `GET /admin/audit-logs`, `/admin/users`, `PATCH /admin/users/:id/status`, `GET /admin/contacts`, `PATCH /admin/contact/:id`, `GET /admin/providers`, `PATCH /admin/providers/:code`, `GET /providers`, `POST /providers/manual-starter` | `requireRole('ADMIN') + adminLimiter` (15m step-up, peer-admin block, IP/UA `AuditLog`); `GET /providers` is public (`PLANNING_ONLY`) |
 
 ---
 
@@ -148,8 +153,8 @@ npm --prefix frontend install
 3. **Forgot Password OTP:** `/password/forgot` -> `/password/verify-otp` issues `HttpOnly` 10-min `ghoomi_reset_grant` -> `/password/reset` updates password and increments `tokenVersion` to revoke prior sessions.
 4. **Passwordless Email Login Modal:** **Continue with Email** opens `EmailLoginModal` -> `POST /auth/email/send-otp` & `/verify-otp` -> confirms session via `authApi.me()` -> role-based redirect.
 5. **Google OAuth2 (Popup + Redirect Fallback):** **Continue with Gmail** opens popup via `useGoogleAuth` (`mode: 'popup'`) -> `/oauth/google/callback` redirects to `/oauth/complete` (`postMessage` to opener -> `authApi.me()` -> role redirect); automatically falls back to full-page redirect (`?oauth=success|error`) when popups are blocked.
-6. **Mobile SMS OTP & Verified Mobile Login:** `POST /auth/mobile/send-otp` & `/verify-otp` normalize Indian numbers to `+91...`, enforce `5m` expiry, `60s` cooldown, `5` attempts, and set `phoneVerified = true` + `phoneVerifiedAt`. Mobile password login (`MOBILE_LOGIN_ENABLED`) stays disabled (`403 MOBILE_LOGIN_DISABLED`) unless both `MOBILE_LOGIN_ENABLED=true` and MSG91 credentials are configured, and strictly rejects unverified numbers (`403 PHONE_NOT_VERIFIED`). Phone edits in `/users/profile` reset `phoneVerified = false`.
-7. **CSRF & RBAC:** `csrfAndOriginGuard` enforces allowed `Origin`/`Referer`, `Sec-Fetch-Site`, and `XSRF-TOKEN`/`X-XSRF-TOKEN` double-submit validation on mutating requests; `requireRole(...roles)` guards privileged actions.
+6. **Mobile SMS OTP & Verified Mobile Login:** Authenticated users verify their saved number via `POST /users/phone/send-otp` & `/verify-otp` (`5m` expiry, `60s` cooldown, `5` attempts, sets `phoneVerified = true`). Mobile login (`/auth/login` with phone identifier and `/auth/mobile/send-otp` + `/verify-otp`) stays blocked (`403 MOBILE_LOGIN_DISABLED`) unless `MOBILE_LOGIN_ENABLED=true` and SMS provider credentials are configured, and strictly rejects unverified numbers (`403 PHONE_NOT_VERIFIED`). Phone edits in `/users/profile` reset `phoneVerified = false`.
+7. **CSRF, Headers, Step-Up Email Change & RBAC:** `setSessionCookie` & `setResetGrantCookie` issue `XSRF-TOKEN`; `csrfAndOriginGuard` enforces allowed `Origin`/`Referer`, `Sec-Fetch-Site`, and mandatory `X-XSRF-TOKEN` whenever session/reset cookies are present (`auth-api.ts` initializes `/auth/csrf` automatically). Primary email updates require step-up password + OTP verification (`/users/email/change-request`, `/change-verify`). Next.js adds CSP, `X-Frame-Options`, `HSTS`, `Referrer-Policy`, and `middleware.ts` route protection; `requireRole('ADMIN')` enforces 15m step-up freshness, peer-admin protection, and IP/UA `AuditLog` records.
 
 ---
 
@@ -157,9 +162,9 @@ npm --prefix frontend install
 
 - **Live SMS Delivery Unverified:** `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID` are not configured in local `backend-node/.env`; `MOBILE_LOGIN_ENABLED` remains `false`. SMS suites run with a mocked test sender/fetch.
 - **Live Browser E2E Not Yet Executed:** Frontend `typecheck` and `next build` pass (`14/14` routes), and `backend-node` API/DB tests pass against local MongoDB, while live browser walkthrough (`:3000` + live Gmail SMTP inbox + live Google Consent callback + live MSG91 SMS) still needs interactive testing with real credentials.
-- **Unseeded Starter Packages Locally:** Local `ghoomi_db.packages` currently has `0` docs until `npm --prefix backend-node run seed:packages` is run.
+- **Unseeded Starter Catalog Locally:** Local `ghoomi_db.packages`, `destinations`, and `places` currently have `0` docs until `npm --prefix backend-node run seed:packages` and `npm --prefix backend-node run seed:destinations` are run.
 - **Payment Gateway Guarded (`503`):** `POST /api/v1/payments` returns `503` intentionally until payment merchant integration is approved.
-- **Pending Java -> Node Migrations (Phases 3–5 in `tracker.md`):** `Destination`/`Place` catalog (`IMP-04`), `Trip`/`ItineraryDay`/`ItineraryItem` wizard (`IMP-03`), `SavedTraveller`/`EmergencyContact`, `TripBudgetItem`, `SafetyResource`, and `ADMIN` endpoints remain in Java `backend/` pending migration to `backend-node/`.
+- **Backend Phases 3–5 & Security Remediation Complete / Frontend & Cloud Gates Remaining:** Node backend Phases 3–5 and `SEC-001`–`SEC-015` application security fixes are implemented and verified (`126/126` backend tests across 15 suites including live Next.js HTTP runtime checks, `0` prod `npm audit` vulnerabilities). Frontend pages for Destinations/Places, Trips/Budget, and Safety/Admin (`FE-03`–`FE-05`), live SMS/OAuth/SMTP E2E, shared Redis rate-limiting (`rate-limit-redis`), Admin TOTP MFA, manual Atlas cloud verification (`SEC-017`), cleanup of 6 `.bak` files (`SEC-016`), and legacy `backend/` archival remain pending.
 
 ## 8. Fresh Setup
 

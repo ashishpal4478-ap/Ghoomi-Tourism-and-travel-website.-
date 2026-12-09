@@ -1,5 +1,6 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const USERNAME_REGEX = /^[a-z0-9._]{4,20}$/
+const PHONE_E164_REGEX = /^\+?[1-9]\d{9,14}$/
 
 function normalizeEmail(raw) {
   if (typeof raw !== 'string') return ''
@@ -118,7 +119,14 @@ function sanitizeText(raw, maxLen = 500) {
   return raw.replace(/[<>]/g, '').trim().slice(0, maxLen)
 }
 
+function isSafeIntegerMinor(val) {
+  return typeof val === 'number' && Number.isInteger(val) && Number.isSafeInteger(val) && val >= 0
+}
+
 module.exports = {
+  EMAIL_REGEX,
+  USERNAME_REGEX,
+  PHONE_E164_REGEX,
   normalizeEmail,
   isValidEmail,
   normalizeUsername,
@@ -128,4 +136,5 @@ module.exports = {
   classifyLoginIdentifier,
   passwordStrengthError,
   sanitizeText,
+  isSafeIntegerMinor,
 }

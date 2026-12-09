@@ -2,10 +2,15 @@ const rateLimit = require('express-rate-limit')
 
 const isTest = process.env.NODE_ENV === 'test'
 
+/**
+ * NOTE: Uses process-local MemoryStore for single-instance deployment.
+ * Multi-instance horizontal scaling requires a shared store (e.g., rate-limit-redis).
+ */
 function createRateLimiters({
   windowMs = 15 * 60 * 1000,
   authMax = isTest ? 500 : 25,
   otpMax = isTest ? 500 : 10,
+  adminMax = isTest ? 500 : 60,
   apiMax = isTest ? 1000 : 200,
 } = {}) {
   const authLimiter = rateLimit({
@@ -30,6 +35,17 @@ function createRateLimiters({
     },
   })
 
+  const adminLimiter = rateLimit({
+    windowMs,
+    max: adminMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: 'Too many administrative requests. Please slow down and try again.',
+    },
+  })
+
   const apiLimiter = rateLimit({
     windowMs,
     max: apiMax,
@@ -41,14 +57,15 @@ function createRateLimiters({
     },
   })
 
-  return { authLimiter, otpLimiter, apiLimiter }
+  return { authLimiter, otpLimiter, adminLimiter, apiLimiter }
 }
 
-const { authLimiter, otpLimiter, apiLimiter } = createRateLimiters()
+const { authLimiter, otpLimiter, adminLimiter, apiLimiter } = createRateLimiters()
 
 module.exports = {
   createRateLimiters,
   authLimiter,
   otpLimiter,
+  adminLimiter,
   apiLimiter,
 }

@@ -92,6 +92,32 @@ const OTP_TEMPLATES = {
       'If you did not try to sign in to your Ghoomi account, please ignore this message. Your account remains secure.',
     logLabel: 'Email login OTP email',
   },
+  email_change: {
+    title: 'Confirm Your New Ghoomi Email',
+    heading: 'Email Change Verification',
+    subject: 'Confirm Your New Ghoomi Email Code',
+    introText: 'You requested to update the primary email address on your Ghoomi account.',
+    introHtml:
+      'We received a request to change the primary email address on your Ghoomi account. Enter the verification code below to confirm ownership of this new email address:',
+    ignoreNotice:
+      'If you did not request an email change, you can safely ignore this email. Your account remains secure.',
+    ignoreNoticeHtml:
+      'If you did not request an email change for your Ghoomi account, please ignore this message.',
+    logLabel: 'Email change verification OTP email',
+  },
+  email_change_stepup: {
+    title: 'Authorize Ghoomi Email Change',
+    heading: 'Verify Existing Account Identity',
+    subject: 'Authorize Your Ghoomi Email Change Request',
+    introText: 'You requested to verify your existing identity before updating your Ghoomi email address.',
+    introHtml:
+      'Enter this verification code to confirm you control your current email address before changing your primary Ghoomi email:',
+    ignoreNotice:
+      'If you did not request this email change authorization, secure your account immediately and ignore this message.',
+    ignoreNoticeHtml:
+      'If you did not initiate an email change on your Ghoomi account, please secure your account and ignore this message.',
+    logLabel: 'Email change step-up OTP email',
+  },
 }
 
 function buildOtpPlainTextBody({ otp, name, expirationMinutes = 10, purpose = 'password_reset' }) {
@@ -218,11 +244,21 @@ function sendEmailLoginOtpEmail({ to, otp, name, expirationMinutes = 10 }) {
   return dispatchOtpEmail({ to, otp, name, expirationMinutes, purpose: 'email_login' })
 }
 
+function sendEmailChangeOtpEmail({ to, otp, name, expirationMinutes = 10 }) {
+  return dispatchOtpEmail({ to, otp, name, expirationMinutes, purpose: 'email_change' })
+}
+
+function sendEmailChangeStepUpOtpEmail({ to, otp, name, expirationMinutes = 10 }) {
+  return dispatchOtpEmail({ to, otp, name, expirationMinutes, purpose: 'email_change_stepup' })
+}
+
 module.exports = {
   isSmtpConfigured,
   sendOtpEmail,
   sendSignupOtpEmail,
   sendEmailLoginOtpEmail,
+  sendEmailChangeOtpEmail,
+  sendEmailChangeStepUpOtpEmail,
   setMailTransporterForTests,
   maskEmail,
   buildOtpPlainTextBody,

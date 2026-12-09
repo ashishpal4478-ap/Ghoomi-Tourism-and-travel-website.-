@@ -58,7 +58,9 @@ test('Dashboard APIs, protected endpoints, role metadata, and logout revocation'
   let app
   let capturedOtp = null
   let userSessionCookie = null
+  let userXsrfToken = ''
   let partnerSessionCookie = null
+  let partnerXsrfToken = ''
   let notificationId = null
 
   t.before(async () => {
@@ -131,10 +133,15 @@ test('Dashboard APIs, protected endpoints, role metadata, and logout revocation'
     })
     assert.equal(login.status, 200)
     assert.equal(login.body.user.role, 'USER')
-    userSessionCookie = (login.headers['set-cookie'] || [])
-      .find((c) => c.startsWith('ghoomi_session='))
+    const loginCookies = login.headers['set-cookie'] || []
+    userSessionCookie = loginCookies
+      .filter((c) => c.startsWith('ghoomi_session=') || c.startsWith('XSRF-TOKEN='))
+      .map((c) => c.split(';')[0])
+    userXsrfToken = (loginCookies.find((c) => c.startsWith('XSRF-TOKEN=')) || '')
       .split(';')[0]
-    assert.ok(userSessionCookie)
+      .split('=')[1] || ''
+    assert.ok(userSessionCookie.length >= 2)
+    assert.ok(userXsrfToken)
 
     const me = await request(app).get('/api/v1/auth/me').set('Cookie', userSessionCookie)
     assert.equal(me.status, 200)
@@ -154,6 +161,7 @@ test('Dashboard APIs, protected endpoints, role metadata, and logout revocation'
     const readRes = await request(app)
       .patch(`/api/v1/notifications/${notificationId}/read`)
       .set('Cookie', userSessionCookie)
+      .set('X-XSRF-TOKEN', userXsrfToken)
       .send({})
     assert.equal(readRes.status, 200)
     assert.equal(readRes.body.notification.read, true)
@@ -188,9 +196,13 @@ test('Dashboard APIs, protected endpoints, role metadata, and logout revocation'
     })
     assert.equal(login.status, 200)
     assert.equal(login.body.user.role, 'PARTNER_APPLICANT')
-    partnerSessionCookie = (login.headers['set-cookie'] || [])
-      .find((c) => c.startsWith('ghoomi_session='))
+    const partnerCookies = login.headers['set-cookie'] || []
+    partnerSessionCookie = partnerCookies
+      .filter((c) => c.startsWith('ghoomi_session=') || c.startsWith('XSRF-TOKEN='))
+      .map((c) => c.split(';')[0])
+    partnerXsrfToken = (partnerCookies.find((c) => c.startsWith('XSRF-TOKEN=')) || '')
       .split(';')[0]
+      .split('=')[1] || ''
 
     const me = await request(app).get('/api/v1/auth/me').set('Cookie', partnerSessionCookie)
     assert.equal(me.status, 200)
@@ -199,12 +211,16 @@ test('Dashboard APIs, protected endpoints, role metadata, and logout revocation'
     const crossNotif = await request(app)
       .patch(`/api/v1/notifications/${notificationId}/read`)
       .set('Cookie', partnerSessionCookie)
+      .set('X-XSRF-TOKEN', partnerXsrfToken)
       .send({})
     assert.equal(crossNotif.status, 404)
   })
 
   await t.test('4. Logout revokes session cookie and blocks subsequent dashboard /auth/me & /bookings requests', async () => {
-    const logout = await request(app).post('/api/v1/auth/logout').set('Cookie', userSessionCookie)
+    const logout = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Cookie', userSessionCookie)
+      .set('X-XSRF-TOKEN', userXsrfToken)
     assert.equal(logout.status, 200)
 
     const meAfter = await request(app).get('/api/v1/auth/me').set('Cookie', userSessionCookie)

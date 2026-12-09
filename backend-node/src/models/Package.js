@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const { isSafeIntegerMinor } = require('../utils/normalize')
 
 const packageSchema = new mongoose.Schema(
   {
@@ -36,6 +37,18 @@ const packageSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    estimatedPriceMinor: {
+      type: Number,
+      min: 0,
+      default(doc) {
+        const val = doc?.estimatedPriceInr ?? this?.estimatedPriceInr
+        return Number.isFinite(val) ? Math.round(val * 100) : 0
+      },
+      validate: {
+        validator: isSafeIntegerMinor,
+        message: 'Price minor must be a non-negative integer in paise.',
+      },
+    },
     availabilityMode: {
       type: String,
       enum: ['PLANNING_ONLY', 'REDIRECT', 'DIRECT_BOOKING'],
@@ -64,5 +77,7 @@ const packageSchema = new mongoose.Schema(
 
 packageSchema.index({ slug: 1 }, { unique: true, name: 'uniq_package_slug' })
 packageSchema.index({ category: 1, destination: 1 })
+packageSchema.index({ isActive: 1, category: 1, createdAt: -1 })
+packageSchema.index({ isActive: 1, createdAt: -1 })
 
 module.exports = mongoose.model('Package', packageSchema)

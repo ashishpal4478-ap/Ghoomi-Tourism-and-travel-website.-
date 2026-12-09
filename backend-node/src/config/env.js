@@ -88,6 +88,15 @@ const rawMongoFromFile = readRawEnvLine(envPath, 'MONGODB_URI')
 const effectiveMongoUri =
   rawMongoFromProcess && rawMongoFromProcess.includes('@') ? rawMongoFromProcess : rawMongoFromFile || rawMongoFromProcess
 
+function parseTrustProxy(raw) {
+  const val = String(raw || '').trim().toLowerCase()
+  if (!val || val === 'false' || val === '0' || val === 'off') return false
+  if (val === 'true') return true
+  if (/^\d+$/.test(val)) return Number(val)
+  if (['loopback', 'linklocal', 'uniquelocal'].includes(val)) return val
+  return false
+}
+
 const allowedOrigins = parseOrigins(process.env.CORS_ALLOWED_ORIGINS)
 const defaultPort = Number(process.env.PORT || 5000)
 const defaultFrontendLogin = `${allowedOrigins[0] || 'http://localhost:3000'}/login`
@@ -95,6 +104,7 @@ const defaultFrontendLogin = `${allowedOrigins[0] || 'http://localhost:3000'}/lo
 const env = {
   port: defaultPort,
   nodeEnv: process.env.NODE_ENV || 'development',
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   mongodbUri: normalizeMongoUri(effectiveMongoUri),
   dbName: 'ghoomi_db',
   jwtSecret: (process.env.JWT_SECRET || '').trim(),
