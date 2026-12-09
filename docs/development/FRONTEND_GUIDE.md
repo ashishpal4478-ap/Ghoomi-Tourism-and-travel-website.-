@@ -22,18 +22,22 @@ npm --prefix frontend run start
 
 ---
 
-## 2. Route Map (`src/app/` — 14 Static Routes Built)
+## 2. Route Map (`src/app/` — 18 Routes Built: 16 Static + 2 Dynamic)
 
 | Route | Purpose | Notes |
 |---|---|---|
 | `/` | Public Landing Page (`LandingPage.tsx`) | Travel hero, categories, curated destination guide, role-aware CTAs (`USER` -> `/dashboard`, others -> `/profile`) |
-| `/login` & `/signup` | Authentication views (`(authentication)/`) | `LoginForm` + `SignupForm` paired with `BrandPanel` diagonal mountain split |
+| `/login` & `/signup` | Authentication views (`(authentication)/`) | `LoginForm` + `SignupForm` paired with `BrandPanel` diagonal mountain split + `MfaChallengeModal` |
 | `/verify-otp` | Email OTP Verification | Supports `?mode=signup` (`verifySignupOtp` + 60s resend timer) and Forgot Password OTP |
 | `/forgot-password` & `/reset-password` | Recovery flow | Uses server `HttpOnly` `ghoomi_reset_grant` cookie |
 | `/oauth/complete` | Google OAuth popup relay | Posts `{ type: 'GHOOMI_GOOGLE_AUTH', success, message }` to `window.opener` |
-| `/dashboard` | Protected User Dashboard (`Dashboard.tsx`) | Enforces session via `authApi.me()` and redirects non-`USER` roles cleanly |
-| `/profile` | Profile & Preferences | Supports phone-less Google OAuth users; triggers `phoneVerified` reset on backend if phone changes |
-| `/bookings`, `/reviews`, `/contact` | Core booking/review/support pages | Built inside `GhoomiAppShell` + `ToastProvider` |
+| `/dashboard` | Protected User Dashboard (`Dashboard.tsx` + `DashboardSections.tsx`) | Enforces session via `authApi.me()`, live trips/bookings/notifications/packages, redirects non-`USER` roles cleanly |
+| `/destinations` & `/destinations/[slug]` | Destinations & Places Explorer | Public catalog search/filter/sort/pagination, place categories, and "Add to Trip Itinerary" integration |
+| `/trips` & `/trips/[id]` | Protected Trips, Itinerary & Budget Hub | Custom trip + `/providers/manual-starter`, day-by-day reorderable stops, integer-paise budget engine & version lock (`409`) |
+| `/safety` | Public Safety Directory & Personal SOS Contacts | Filterable national helplines (`GET /safety/resources`) + authenticated `/users/emergency-contacts` CRUD |
+| `/profile` | Profile, Saved Travellers & Security Hub | Optional phone, verified email change challenge, phone OTP, `SavedTravellers` CRUD, and full TOTP MFA setup/recovery/disable |
+| `/bookings`, `/reviews`, `/contact` | Core booking/review/support pages | Built inside `GhoomiAppShell` + `ToastProvider`; `/contact` also renders authenticated inquiry history (`/contact/my`) |
+| `/admin` | Protected Admin Governance Console | Restricted to `role === 'ADMIN'` + `middleware.ts` gate; manages Users, Inquiries, Providers, and IP/UA Audit Logs |
 
 ---
 
@@ -51,3 +55,4 @@ npm --prefix frontend run start
   - Automatically falls back to `authApi.startGoogleAuth()` full-page redirect if browser blocks popups; `?oauth=success|error` in `LoginForm` handles redirect completion cleanly.
 - **API Client (`src/services/auth-api.ts` & `ghoomi-api.ts`):**
   - Always sends `credentials: 'include'` and forwards `XSRF-TOKEN` cookie in `X-XSRF-TOKEN` header. Never store tokens in `localStorage`.
+  - `authApi.me()` deduplicates concurrent burst requests via an in-flight promise + 2-second memory TTL cache (`invalidateSessionCache()` on login/OTP/MFA/logout).

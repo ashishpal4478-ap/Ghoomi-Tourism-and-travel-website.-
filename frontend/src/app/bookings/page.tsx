@@ -1,18 +1,30 @@
 'use client'
 
-import { Calendar, CheckCircle2, CircleAlert, Loader2, MapPin, Plus, Shield, Trash2 } from 'lucide-react'
-import Link from 'next/link'
 import { useEffect, useState, type FormEvent } from 'react'
-import { GhoomiAppShell } from '@/components/ghoomi/app-shell'
-import { useToast } from '@/components/ghoomi/toast-provider'
-import { authApi, type AuthUser } from '@/services/auth-api'
-import { ghoomiApi, type BookingRecord, type PassengerInput, type TravelPackage } from '@/services/ghoomi-api'
 
-function createSubmissionKey() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `ghm-${Date.now()}-${Math.random().toString(36).slice(2)}`
+import { BookingForm, type BookingFormState } from '@/components/booking/BookingForm'
+import { BookingsList } from '@/components/booking/BookingsList'
+import { PackageSelector } from '@/components/booking/PackageSelector'
+import { AuthRequiredCard, LoadingCard } from '@/components/common/FeedbackBanner'
+import { useToast } from '@/components/common/ToastProvider'
+import { GhoomiAppShell } from '@/components/layout/AppShell'
+import { createClientIdempotencyKey } from '@/lib/formatters'
+import { authApi } from '@/services/auth-api'
+import { ghoomiApi } from '@/services/ghoomi-api'
+import type { AuthUser, BookingRecord, PassengerInput, TravelPackage } from '@/types'
+
+const INITIAL_FORM: BookingFormState = {
+  serviceName: '',
+  serviceCategory: 'holiday',
+  customerName: '',
+  customerEmail: '',
+  customerPhone: '',
+  travelDate: '',
+  pickupLocation: '',
+  destination: '',
+  travellerCount: 1,
+  passengers: [{ name: '', age: 28, category: 'ADULT' }],
+  notes: '',
 }
 
 export default function BookingsPage() {
@@ -22,22 +34,11 @@ export default function BookingsPage() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [packages, setPackages] = useState<TravelPackage[]>([])
   const [bookings, setBookings] = useState<BookingRecord[]>([])
+  const [selectedPackageId, setSelectedPackageId] = useState('')
+  const [idempotencyKey, setIdempotencyKey] = useState(() => createClientIdempotencyKey('ghm'))
+  const [form, setForm] = useState<BookingFormState>(INITIAL_FORM)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
-
-  const [selectedPackageId, setSelectedPackageId] = useState('')
-  const [serviceName, setServiceName] = useState('')
-  const [serviceCategory, setServiceCategory] = useState<'holiday' | 'hotel' | 'transport' | 'tour' | 'restaurant'>('holiday')
-  const [customerName, setCustomerName] = useState('')
-  const [customerEmail, setCustomerEmail] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
-  const [travelDate, setTravelDate] = useState('')
-  const [pickupLocation, setPickupLocation] = useState('')
-  const [destination, setDestination] = useState('')
-  const [travellerCount, setTravellerCount] = useState(1)
-  const [passengers, setPassengers] = useState<PassengerInput[]>([{ name: '', age: 28, category: 'ADULT' }])
-  const [notes, setNotes] = useState('')
-  const [idempotencyKey, setIdempotencyKey] = useState(createSubmissionKey)
 
   useEffect(() => {
     let active = true
@@ -50,9 +51,12 @@ export default function BookingsPage() {
         setPackages(pkgRes.packages || [])
         if (meRes?.user) {
           setUser(meRes.user)
-          setCustomerName(meRes.user.name || '')
-          setCustomerEmail(meRes.user.email || '')
-          setCustomerPhone(meRes.user.phone || '')
+          setForm((prev) => ({
+            ...prev,
+            customerName: meRes.user.name || '',
+            customerEmail: meRes.user.email || '',
+            customerPhone: meRes.user.phone || '',
+          }))
           const list = await ghoomiApi.getBookings().catch(() => ({ success: true as const, bookings: [] }))
           if (active) setBookings(list.bookings || [])
         }
@@ -65,24 +69,36 @@ export default function BookingsPage() {
     }
   }, [])
 
+  const patchForm = (patch: Partial<BookingFormState>) => {
+    setForm((prev) => ({ ...prev, ...patch }))
+  }
+
   const applyPackage = (pkgId: string) => {
     setSelectedPackageId(pkgId)
     const found = packages.find((p) => p._id === pkgId)
     if (found) {
-      setServiceName(found.title)
-      setServiceCategory(found.category)
-      setDestination(found.destination)
+      patchForm({
+        serviceName: found.title,
+        serviceCategory: found.category,
+        destination: found.destination,
+      })
       showToast({ type: 'info', title: 'Package selected', message: `${found.title} pre-filled in booking form.` })
     }
   }
 
   const addPassengerRow = () => {
-    if (passengers.length >= 10) return
-    setPassengers((prev) => [...prev, { name: '', age: 25, category: 'ADULT' }])
+    if (form.passengers.length >= 10) return
+    patchForm({ passengers: [...form.passengers, { name: '', age: 25, category: 'ADULT' }] })
   }
 
   const removePassengerRow = (idx: number) => {
-    setPassengers((prev) => prev.filter((_, i) => i !== idx))
+    patchForm({ passengers: form.passengers.filter((_, i) => i !== idx) })
+  }
+
+  const changePassengerRow = (idx: number, patch: Partial<PassengerInput>) => {
+    patchForm({
+      passengers: form.passengers.map((row, i) => (i === idx ? { ...row, ...patch } : row)),
+    })
   }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -90,7 +106,14 @@ export default function BookingsPage() {
     if (submitting) return
     setError(null)
     setStatus(null)
-    if (!serviceName.trim() || !travelDate || !destination.trim() || !customerName.trim() || !customerEmail.trim() || !customerPhone.trim()) {
+    if (
+      !form.serviceName.trim() ||
+      !form.travelDate ||
+      !form.destination.trim() ||
+      !form.customerName.trim() ||
+      !form.customerEmail.trim() ||
+      !form.customerPhone.trim()
+    ) {
       const msg = 'Invalid information. Please check your details.'
       setError(msg)
       showToast({ type: 'error', title: 'Check your details', message: msg })
@@ -99,23 +122,23 @@ export default function BookingsPage() {
     setSubmitting(true)
 
     try {
-      const cleanedPassengers = passengers
+      const cleanedPassengers = form.passengers
         .map((p) => ({ ...p, name: p.name.trim() }))
         .filter((p) => p.name.length > 0)
 
       const res = await ghoomiApi.createBooking({
         packageId: selectedPackageId || undefined,
-        serviceName: serviceName.trim(),
-        serviceCategory,
-        customerName: customerName.trim(),
-        customerEmail: customerEmail.trim().toLowerCase(),
-        customerPhone: customerPhone.trim(),
-        travelDate,
-        pickupLocation: pickupLocation.trim(),
-        destination: destination.trim(),
-        travellerCount,
+        serviceName: form.serviceName.trim(),
+        serviceCategory: form.serviceCategory,
+        customerName: form.customerName.trim(),
+        customerEmail: form.customerEmail.trim().toLowerCase(),
+        customerPhone: form.customerPhone.trim(),
+        travelDate: form.travelDate,
+        pickupLocation: form.pickupLocation.trim(),
+        destination: form.destination.trim(),
+        travellerCount: form.travellerCount,
         passengers: cleanedPassengers,
-        notes: notes.trim(),
+        notes: form.notes.trim(),
         idempotencyKey,
       })
 
@@ -123,8 +146,8 @@ export default function BookingsPage() {
       const msg = res.message || 'Booking submitted successfully!'
       setStatus(msg)
       showToast({ type: 'success', title: 'Booking submitted', message: msg })
-      setNotes('')
-      setIdempotencyKey(createSubmissionKey())
+      patchForm({ notes: '' })
+      setIdempotencyKey(createClientIdempotencyKey('ghm'))
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Your booking was not completed. Please try again.'
       setError(msg)
@@ -151,313 +174,33 @@ export default function BookingsPage() {
       title="Trip & Service Bookings"
       subtitle="Submit a travel booking request and track saved reservations. Bookings remain pending review until confirmed by an authorized provider."
     >
-      {packages.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-3 font-display text-lg font-bold text-foreground">Curated Planning Packages</h2>
-          <div className="grid gap-4 md:grid-cols-3">
-            {packages.map((pkg) => (
-              <div key={pkg._id} className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <div>
-                  <span className="inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary uppercase">
-                    {pkg.availabilityMode.replaceAll('_', ' ')}
-                  </span>
-                  <h3 className="mt-2 font-display text-base font-bold text-foreground">{pkg.title}</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">{pkg.destination} · {pkg.durationDays} days</p>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{pkg.summary}</p>
-                </div>
-                <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
-                  <span className="text-sm font-bold text-foreground">
-                    Est. ₹{pkg.estimatedPriceInr.toLocaleString('en-IN')}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => applyPackage(pkg._id)}
-                    className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors"
-                  >
-                    Select Package
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <PackageSelector packages={packages} onSelect={applyPackage} />
 
       {loading ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-8 text-sm text-muted-foreground shadow-sm">
-          <Loader2 aria-hidden="true" className="size-5 animate-spin text-primary" />
-          Loading bookings...
-        </div>
+        <LoadingCard message="Loading bookings..." />
       ) : !user ? (
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
-          <div className="flex items-start gap-3">
-            <Shield aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div>
-              <h2 className="font-display text-lg font-semibold text-foreground">Sign in to manage bookings</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Please register or login first to submit and view your saved bookings.</p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <Link href="/login" className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-                  Login
-                </Link>
-                <Link href="/signup" className="inline-flex h-10 items-center rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground hover:border-primary/40">
-                  Create Account
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
+        <AuthRequiredCard
+          title="Sign in to manage bookings"
+          message="Please register or login first to submit and view your saved bookings."
+        />
       ) : (
         <div className="grid gap-6 lg:grid-cols-5">
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-3">
-            <h2 className="mb-4 font-display text-lg font-bold text-foreground">New Booking Request</h2>
-            <form noValidate onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block sm:col-span-2">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Service / Package Name</span>
-                  <input
-                    type="text"
-                    required
-                    value={serviceName}
-                    onChange={(e) => {
-                      setServiceName(e.target.value)
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    placeholder="e.g. Kashmir Alpine Escape or Hotel Reservation"
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Service Category</span>
-                  <select
-                    value={serviceCategory}
-                    onChange={(e) => setServiceCategory(e.target.value as typeof serviceCategory)}
-                    className="recovery-input text-sm"
-                  >
-                    <option value="holiday">Holiday Package</option>
-                    <option value="hotel">Hotel / Stay</option>
-                    <option value="transport">Transport</option>
-                    <option value="tour">Guided Tour</option>
-                    <option value="restaurant">Restaurant</option>
-                  </select>
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Travel Date</span>
-                  <input
-                    type="date"
-                    required
-                    value={travelDate}
-                    onChange={(e) => setTravelDate(e.target.value)}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Pickup / Origin City</span>
-                  <input
-                    type="text"
-                    value={pickupLocation}
-                    onChange={(e) => setPickupLocation(e.target.value)}
-                    placeholder="e.g. New Delhi"
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Destination</span>
-                  <input
-                    type="text"
-                    required
-                    value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
-                    placeholder="e.g. Srinagar & Gulmarg"
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Name</span>
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Email</span>
-                  <input
-                    type="email"
-                    required
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Mobile</span>
-                  <input
-                    type="tel"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Travellers Count</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    required
-                    value={travellerCount}
-                    onChange={(e) => setTravellerCount(Math.max(1, Number(e.target.value) || 1))}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-              </div>
-
-              <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">Passenger Details (optional)</span>
-                  <button type="button" onClick={addPassengerRow} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                    <Plus aria-hidden="true" className="size-3.5" /> Add passenger
-                  </button>
-                </div>
-                {passengers.map((p, idx) => (
-                  <div key={idx} className="grid gap-2 sm:grid-cols-12">
-                    <input
-                      type="text"
-                      placeholder="Passenger name"
-                      value={p.name}
-                      onChange={(e) =>
-                        setPassengers((prev) => prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)))
-                      }
-                      className="recovery-input text-xs sm:col-span-6"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      max={120}
-                      placeholder="Age"
-                      value={p.age ?? ''}
-                      onChange={(e) =>
-                        setPassengers((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, age: Number(e.target.value) || 0 } : row))
-                        )
-                      }
-                      className="recovery-input text-xs sm:col-span-2"
-                    />
-                    <select
-                      value={p.category}
-                      onChange={(e) =>
-                        setPassengers((prev) =>
-                          prev.map((row, i) =>
-                            i === idx ? { ...row, category: e.target.value as PassengerInput['category'] } : row
-                          )
-                        )
-                      }
-                      className="recovery-input text-xs sm:col-span-3"
-                    >
-                      <option value="ADULT">Adult</option>
-                      <option value="CHILD">Child</option>
-                      <option value="INFANT">Infant</option>
-                      <option value="SENIOR">Senior</option>
-                    </select>
-                    {passengers.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label="Remove passenger"
-                        onClick={() => removePassengerRow(idx)}
-                        className="flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-destructive sm:col-span-1"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-foreground">Trip Notes</span>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional hotel preferences, dietary notes, or special requests"
-                  className="recovery-input text-sm"
-                />
-              </label>
-
-              {error && (
-                <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.06] px-3 py-2.5 text-xs font-medium text-destructive">
-                  <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-                  {error}
-                </p>
-              )}
-
-              {status && (
-                <p role="status" className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800">
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-                  {status}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_rgb(37_99_235/0.55)] transition hover:bg-primary/90 disabled:opacity-60"
-              >
-                {submitting && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
-                {submitting ? 'Submitting booking...' : 'Submit Booking Request'}
-              </button>
-            </form>
-          </section>
-
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-2">
-            <h2 className="mb-4 font-display text-lg font-bold text-foreground">Your Saved Bookings</h2>
-            {bookings.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No bookings submitted yet.</p>
-            ) : (
-              <ul className="space-y-3">
-                {bookings.map((b) => (
-                  <li key={b._id} className="rounded-xl border border-border bg-muted/30 p-4 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-primary">{b.bookingCode}</span>
-                      <span className="rounded-full bg-card px-2.5 py-0.5 text-[11px] font-semibold text-foreground border border-border">
-                        {b.status.replaceAll('_', ' ')}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-sm font-bold text-foreground">{b.serviceName}</p>
-                    <p className="mt-1 flex items-center gap-1 text-muted-foreground">
-                      <MapPin aria-hidden="true" className="size-3.5" />
-                      {b.pickupLocation ? `${b.pickupLocation} → ${b.destination}` : b.destination}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1 text-muted-foreground">
-                      <Calendar aria-hidden="true" className="size-3.5" />
-                      {new Date(b.travelDate).toLocaleDateString()} · {b.travellerCount} traveller(s) · Payment: {b.paymentStatus}
-                    </p>
-                    {b.status !== 'CANCELLED' && (
-                      <button
-                        type="button"
-                        onClick={() => handleCancel(b._id)}
-                        className="mt-3 text-xs font-semibold text-destructive hover:underline"
-                      >
-                        Cancel request
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <BookingForm
+            form={form}
+            submitting={submitting}
+            error={error}
+            status={status}
+            onPatch={patchForm}
+            onClearFeedback={() => {
+              setError(null)
+              setStatus(null)
+            }}
+            onAddPassenger={addPassengerRow}
+            onRemovePassenger={removePassengerRow}
+            onChangePassenger={changePassengerRow}
+            onSubmit={handleSubmit}
+          />
+          <BookingsList bookings={bookings} onCancel={handleCancel} />
         </div>
       )}
     </GhoomiAppShell>

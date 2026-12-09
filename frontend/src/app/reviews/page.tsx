@@ -1,12 +1,14 @@
 'use client'
 
-import { CheckCircle2, CircleAlert, Loader2, Star } from 'lucide-react'
+import { Loader2, Star } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState, type FormEvent } from 'react'
-import { GhoomiAppShell } from '@/components/ghoomi/app-shell'
-import { useToast } from '@/components/ghoomi/toast-provider'
-import { authApi, type AuthUser } from '@/services/auth-api'
-import { ghoomiApi, type ReviewRecord } from '@/services/ghoomi-api'
+import { FeedbackBanner, LoadingCard } from '@/components/common/FeedbackBanner'
+import { useToast } from '@/components/common/ToastProvider'
+import { GhoomiAppShell } from '@/components/layout/AppShell'
+import { authApi } from '@/services/auth-api'
+import { ghoomiApi } from '@/services/ghoomi-api'
+import type { AuthUser, ReviewRecord } from '@/types'
 
 export default function ReviewsPage() {
   const { showToast } = useToast()
@@ -152,19 +154,7 @@ export default function ReviewsPage() {
                 />
               </label>
 
-              {error && (
-                <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.06] px-3 py-2.5 text-xs font-medium text-destructive">
-                  <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-                  {error}
-                </p>
-              )}
-
-              {status && (
-                <p role="status" className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800">
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-                  {status}
-                </p>
-              )}
+              <FeedbackBanner error={error} status={status} />
 
               <button
                 type="submit"
@@ -181,10 +171,7 @@ export default function ReviewsPage() {
         <section className="space-y-4 lg:col-span-3">
           <h2 className="font-display text-lg font-bold text-foreground">Community Feedback</h2>
           {loading ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground shadow-sm">
-              <Loader2 aria-hidden="true" className="size-4 animate-spin text-primary" />
-              Loading reviews...
-            </div>
+            <LoadingCard message="Loading reviews..." />
           ) : reviews.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground shadow-sm">
               No reviews yet. Be the first traveller to leave a review!

@@ -1,11 +1,12 @@
 'use client'
 
-import { CheckCircle2, CircleAlert, Loader2, Mail } from 'lucide-react'
+import { Loader2, Mail } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { GhoomiAppShell } from '@/components/ghoomi/app-shell'
-import { useToast } from '@/components/ghoomi/toast-provider'
+import { FeedbackBanner } from '@/components/common/FeedbackBanner'
+import { useToast } from '@/components/common/ToastProvider'
+import { GhoomiAppShell } from '@/components/layout/AppShell'
 import { authApi } from '@/services/auth-api'
-import { ghoomiApi } from '@/services/ghoomi-api'
+import { ghoomiApi, type ContactMessageRecord } from '@/services/ghoomi-api'
 
 export default function ContactPage() {
   const { showToast } = useToast()
@@ -15,6 +16,8 @@ export default function ContactPage() {
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [myInquiries, setMyInquiries] = useState<ContactMessageRecord[]>([])
+  const [signedIn, setSignedIn] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
 
@@ -22,9 +25,14 @@ export default function ContactPage() {
     authApi
       .me()
       .then((res) => {
-        setName((prev) => prev || res.user.name)
-        setEmail((prev) => prev || res.user.email)
-        setPhone((prev) => prev || res.user.phone)
+        setSignedIn(true)
+        setName((prev) => prev || res.user?.name || '')
+        setEmail((prev) => prev || res.user?.email || '')
+        setPhone((prev) => prev || res.user?.phone || '')
+        return ghoomiApi
+          .getMyContacts()
+          .then((list) => setMyInquiries(list.messages || []))
+          .catch(() => {})
       })
       .catch(() => {})
   }, [])
@@ -55,6 +63,12 @@ export default function ContactPage() {
       showToast({ type: 'success', title: 'Message sent', message: msg })
       setSubject('')
       setMessage('')
+      if (signedIn) {
+        ghoomiApi
+          .getMyContacts()
+          .then((list) => setMyInquiries(list.messages || []))
+          .catch(() => {})
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
       setError(msg)
@@ -142,19 +156,7 @@ export default function ContactPage() {
             />
           </label>
 
-          {error && (
-            <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.06] px-3 py-2.5 text-xs font-medium text-destructive">
-              <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-              {error}
-            </p>
-          )}
-
-          {status && (
-            <p role="status" className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800">
-              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-              {status}
-            </p>
-          )}
+          <FeedbackBanner error={error} status={status} />
 
           <button
             type="submit"
@@ -166,6 +168,32 @@ export default function ContactPage() {
           </button>
         </form>
       </div>
+
+      {signedIn && (
+        <section className="mx-auto mt-8 max-w-2xl rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <h2 className="mb-4 font-display text-lg font-bold text-foreground">My Submitted Inquiries</h2>
+          {myInquiries.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No past inquiries found for your account.</p>
+          ) : (
+            <ul className="space-y-3">
+              {myInquiries.map((item) => (
+                <li key={item.id} className="rounded-xl border border-border bg-muted/30 p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold text-foreground">{item.subject}</p>
+                    <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                      {item.status.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-muted-foreground">{item.message}</p>
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    Submitted {new Date(item.createdAt).toLocaleString()}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </GhoomiAppShell>
   )
 }

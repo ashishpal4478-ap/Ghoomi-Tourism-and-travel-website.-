@@ -89,3 +89,13 @@ Statuses: **VERIFIED** (automated tests + checks observed passing) · **COMPLETE
 | `SEC-009` | Admin Step-Up, Peer-Admin Guard, Audit Forensics & Limiter | Added 15m `iat` step-up freshness guard, peer `ADMIN` deactivation block (`403`), `requestIp`/`userAgent` stored in `AuditLog` and returned by `GET /admin/audit-logs`, and `adminLimiter` (`60`/15m) | `VERIFIED` (`phase5.test.js`, `security-remediation.test.js`) |
 | `SEC-010`, `011`, `012`, `014`, `015` | Proxy, PII Logs, OAuth Redirects, HS256 JWT & Env Template | `TRUST_PROXY` env config (`env.js`), masked duplicate logs (`db.js`), `accounts.google.com` host lock + `clearTransientAuthStorage()` (`auth-api.ts`), explicit `HS256` JWT signing/verification (`auth.js`), generic `.env.example` Atlas URI | `VERIFIED` (`security-remediation.test.js`) |
 | `SEC-013` | Server-Derived Booking Totals & Locked Payments | `resolveOptionalPackageId()` supplies authoritative `estimatedPriceMinor * travellerCount` to `Booking.totalAmountMinor`; `POST /payments` stays locked at `503` | `VERIFIED` (`security-remediation.test.js`, `db-hardening.test.js`) |
+
+---
+
+## 8. Phase 6 — Full Frontend-Backend Integration (`FE-03`–`FE-05`, MFA & E2E Journeys — `VERIFIED`)
+
+| ID | Deliverable | Details | Status |
+|---|---|---|---|
+| `FE-03` | Destinations & Places Explorer (`/destinations`, `/destinations/[slug]`) | Public search, `stateRegion` filter, sorting, pagination, curated place categories, source disclosures, and **Add to Trip Day** integration | `VERIFIED` (`next build`, `e2e-user-journeys.test.js`) |
+| `FE-04` | Trips, Itinerary, Budget & Providers (`/trips`, `/trips/[id]`, Dashboard) | Custom Trip + `/providers/manual-starter`, day scaffolding, reorderable itinerary items (`itemOrder`), integer-paise budget engine, `409` optimistic lock reload, Dashboard `My Trips` wiring | `VERIFIED` (`next build`, `e2e-user-journeys.test.js`) |
+| `FE-05` | Profile Security, Travellers, Safety, Contact History & Admin | `MfaChallengeModal` (`login-form.tsx`), `/profile` TOTP MFA + Recovery + Verified Email/Phone + `SavedTravellers` CRUD, `/safety` helplines + `EmergencyContacts`, `/contact` `/contact/my` history, `/admin` Users/Inquiries/Providers/Audit Logs | `VERIFIED` (`next build`, `e2e-user-journeys.test.js`) |

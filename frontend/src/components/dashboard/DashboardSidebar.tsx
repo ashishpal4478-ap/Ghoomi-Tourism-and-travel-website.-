@@ -25,17 +25,17 @@ import s from './dashboard.module.css'
 // ==========================================
 
 const items = [
-  ['Dashboard', '#overview', LayoutDashboard],
-  ['My Trips', '#trips', Luggage],
-  ['Plan a Trip', '#planner', Route],
-  ['Transportation', '#transport', Plane],
+  ['Dashboard', '/dashboard', LayoutDashboard],
+  ['Explore Destinations', '/destinations', Route],
+  ['My Trips', '/trips', Luggage],
+  ['Plan a Trip', '#planner', Plane],
   ['Accommodation', '#stays', BedDouble],
   ['Food & Activities', '#food', Utensils],
-  ['My Bookings', '#bookings', Ticket],
+  ['My Bookings', '/bookings', Ticket],
   ['Notifications', '#notifications', Bell],
-  ['Safety', '#safety', ShieldCheck],
-  ['Customer Support', '#support', Headset],
-  ['Profile & Settings', '/profile', Settings]
+  ['Safety & SOS', '/safety', ShieldCheck],
+  ['Customer Support', '/contact', Headset],
+  ['Profile & Security', '/profile', Settings]
 ] as const
 
 export default function DashboardSidebar({

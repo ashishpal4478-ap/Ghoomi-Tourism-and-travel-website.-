@@ -12,8 +12,8 @@
 
 ## 1. Quick Status Snapshot (Verified 2026-12-09)
 
-- **Frontend Checks:** `npm --prefix frontend run typecheck` **PASS (`exit 0`)** · `npm --prefix frontend run build` **PASS (`14/14` static routes + `middleware.ts`, `exit 0`)**
-- **Backend Suite:** `npm --prefix backend-node test` **126/126 PASS** (`0` failed, `0` skipped across 15 suites including `security-remediation.test.js` & live Next.js runtime `frontend-security-runtime.test.js`; SMTP, MSG91 SMS, Google OAuth HTTP mocked)
+- **Frontend Checks:** `npm --prefix frontend run typecheck` **PASS (`exit 0`)** · `npm --prefix frontend run build` **PASS (`18` built routes + `Proxy (Middleware)`, `exit 0`)**
+- **Backend Suite:** `npm --prefix backend-node test` **147/147 PASS** (`0` failed, `0` skipped across 18 suites including `e2e-user-journeys.test.js`, `production-readiness.test.js`, `architecture-layers.test.js`, `security-remediation.test.js` & live Next.js runtime `frontend-security-runtime.test.js`; SMTP, MSG91 SMS, Google OAuth HTTP mocked)
 - **Dependency Audits (`--omit=dev`):** `backend-node` **0 vulnerabilities** (`mongoose@^9.13.3`, `nodemailer@^10.6.5`, `zod@^4.6.7`) · `frontend` **0 vulnerabilities**
 - **Live MongoDB (`ghoomi_db`):** Accessible across **18 collections** (`users: 3`, `notifications: 14`, `providers: 7` `PLANNING_ONLY`, `safety_resources: 4`; redundant `user_1` removed, all indexes verified)
 - **Active Flags / Blockers:** `MOBILE_LOGIN_ENABLED=false` (enforced across `/auth/login` + `/auth/mobile/*`); `POST /payments` returns `503`; live browser/OAuth/Atlas-console checks pending (`P2-05`, `SEC-017`)
@@ -36,7 +36,7 @@
 - [Pending Tasks & Roadmap](docs/tracking/PENDING_TASKS.md) — Handover actions (`HO-01`–`02`), DB hardening (`DB-01`–`02`), Java->Node Phases 3–5, `FE-03`–`05`, `CLN-01`
 - [Bugs, Issues & Blockers](docs/tracking/BUGS_AND_ISSUES.md) — Open `BLK-*` dependencies, DB/code consistency gaps, and historical resolved bugs
 - [Changelog & Session Archive](docs/tracking/CHANGELOG.md) — Chronological history (`2026-11-03` to `2026-12-08`) + session log template
-- [Tracker Refactor Report](docs/TRACKER_REFACTOR_REPORT.md) — Refactoring summary, contradiction resolution, and preserved baseline audit
+- [Tracker Refactor Report](docs/archive/TRACKER_REFACTOR_REPORT.md) — Refactoring summary, contradiction resolution, and preserved baseline audit
 
 ### Engineering Guides
 - [Backend Guide (`backend-node/`)](docs/development/BACKEND_GUIDE.md) — Env keys, Express endpoints, shared OTP/SMS/OAuth helpers, test suites
@@ -57,8 +57,8 @@
 | **Phase 3 (`IMP-04`)** (`P3-01`–`03`) | `Destination` & `Place` models, public catalog APIs, idempotent `seedDestinations`, 10 catalog tests | **VERIFIED** | [Completed](docs/tracking/COMPLETED_TASKS.md) |
 | **Phase 4 (`IMP-03`)** (`P4-01`–`04`) | `Trip`, `ItineraryDay`, `ItineraryItem`, prefs, date rebuild, `409` lock, cascade delete, 9 trip tests | **VERIFIED** | [Completed](docs/tracking/COMPLETED_TASKS.md) |
 | **Phase 5 (`IMP-08`, `IMP-11`)** (`P5-01`–`05`) | Travellers, Emergency Contacts, Budget engine, `/contact/my`, Safety, Admin/Audit, Providers (`PLANNING_ONLY`) | **VERIFIED (Backend)** *(Live AI/suppliers & FE UI pending)* | [Completed](docs/tracking/COMPLETED_TASKS.md) / [Pending](docs/tracking/PENDING_TASKS.md) |
-| **Security Remediation** (`SEC-001`–`017`) | CSRF enforcement, Mobile OTP gate, Email-change OTP, Dep upgrades, CSP/Next headers, OAuth/JWT/Admin/Booking hardening | **VERIFIED (App Code)** *(Atlas console/Redis/TOTP MFA & manual `.bak`/`.env` actions noted)* | [Completed](docs/tracking/COMPLETED_TASKS.md) / [Pending](docs/tracking/PENDING_TASKS.md) |
-| **Phase 6 & 7** (`FE-01`–`05`, `CLN-01`) | Landing + Dashboard (`DONE`); Destinations/Trips/Budget/Admin UI (`PENDING`); Legacy cleanup (`PENDING`) | **IN PROGRESS** | [Pending](docs/tracking/PENDING_TASKS.md) |
+| **Security Remediation** (`SEC-001`–`017` & Prod Hardening) | CSRF enforcement, Mobile OTP gate, Email-change OTP, Dep upgrades, CSP/Next headers, OAuth/JWT/Admin/Booking hardening, opt-in TOTP MFA + recovery codes, request IDs, PII log scrubbing, bounded queries, `/health/live` & `/health/ready`, graceful shutdown | **VERIFIED (App Code)** *(Live Redis cluster, Admin MFA UX & Atlas console checks remain external)* | [Completed](docs/tracking/COMPLETED_TASKS.md) / [Pending](docs/tracking/PENDING_TASKS.md) |
+| **Phase 6 & 7** (`FE-01`–`05`, `CLN-01`) | Full Frontend-Backend Integration (`DONE`: Landing, Dashboard, Destinations/Places, Trips/Itinerary/Budget/Providers, Safety/Emergency Contacts, Profile MFA/Travellers/Verification, Admin Console, Contact History); Live interactive browser click-through & legacy cleanup (`PENDING`) | **IN PROGRESS (FE-03–05 Implemented)** | [Completed](docs/tracking/COMPLETED_TASKS.md) / [Pending](docs/tracking/PENDING_TASKS.md) |
 
 ---
 
@@ -82,5 +82,5 @@
 
 ## 6. Legacy Consolidation Docs (Preserved)
 
-Earlier audit & architecture snapshots in `docs/`:
-[PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) · [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) · [FINAL_ARCHITECTURE.md](docs/FINAL_ARCHITECTURE.md) · [MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md) · [CONSOLIDATION_TRACKER.md](docs/CONSOLIDATION_TRACKER.md) · [API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) · [DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) · [FEATURE_AUDIT.md](docs/FEATURE_AUDIT.md) · [COMBINED_AUDIT.md](docs/COMBINED_AUDIT.md) · [TESTING_REPORT.md](docs/TESTING_REPORT.md)
+Earlier audit & architecture snapshots in `docs/archive/consolidation-2026-12-05/`:
+[PROJECT_OVERVIEW.md](docs/archive/consolidation-2026-12-05/PROJECT_OVERVIEW.md) · [SYSTEM_ARCHITECTURE.md](docs/archive/consolidation-2026-12-05/SYSTEM_ARCHITECTURE.md) · [FINAL_ARCHITECTURE.md](docs/archive/consolidation-2026-12-05/FINAL_ARCHITECTURE.md) · [MIGRATION_PLAN.md](docs/archive/consolidation-2026-12-05/MIGRATION_PLAN.md) · [CONSOLIDATION_TRACKER.md](docs/archive/consolidation-2026-12-05/CONSOLIDATION_TRACKER.md) · [API_DOCUMENTATION.md](docs/archive/consolidation-2026-12-05/API_DOCUMENTATION.md) · [DATABASE_SCHEMA.md](docs/archive/consolidation-2026-12-05/DATABASE_SCHEMA.md) · [FEATURE_AUDIT.md](docs/archive/consolidation-2026-12-05/FEATURE_AUDIT.md) · [COMBINED_AUDIT.md](docs/archive/consolidation-2026-12-05/COMBINED_AUDIT.md) · [TESTING_REPORT.md](docs/archive/consolidation-2026-12-05/TESTING_REPORT.md)

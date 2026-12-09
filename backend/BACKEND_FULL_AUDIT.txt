@@ -546,7 +546,7 @@ public class UserProfile {
 
 
 
-========== FLYWAY MIGRATIONS ==========
+========== FLYWAY MIGRATIONS ========== 
 
 
 ========== V1__ghoomi_partition1_initial_schema.sql ==========

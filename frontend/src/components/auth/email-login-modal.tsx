@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Loader2, Mail, ShieldCheck, Smartphone, X } from 'lucide-react'
+import { useOtpCountdown } from '@/hooks/useOtpCountdown'
 import { authApi, type AuthUser } from '@/services/auth-api'
 import { emailError, isMobileNumber, normalizeMobileNumber } from './validation'
 
@@ -10,6 +11,7 @@ type OtpChannel = 'email' | 'mobile'
 type SharedModalProps = {
   onClose: () => void
   onSuccess: (role?: AuthUser['role']) => void
+  onMfaRequired?: () => void
   initialValue?: string
   mode: OtpChannel
 }
@@ -17,12 +19,14 @@ type SharedModalProps = {
 type EmailLoginModalProps = {
   onClose: () => void
   onSuccess: (role?: AuthUser['role']) => void
+  onMfaRequired?: () => void
   initialEmail?: string
 }
 
 type MobileLoginModalProps = {
   onClose: () => void
   onSuccess: (role?: AuthUser['role']) => void
+  onMfaRequired?: () => void
   initialPhone?: string
 }
 
@@ -55,7 +59,7 @@ const CHANNEL_COPY = {
   },
 }
 
-function OtpLoginModal({ onClose, onSuccess, initialValue = '', mode }: SharedModalProps) {
+function OtpLoginModal({ onClose, onSuccess, onMfaRequired, initialValue = '', mode }: SharedModalProps) {
   const copy = CHANNEL_COPY[mode]
   const [step, setStep] = useState<'target' | 'otp'>('target')
   const [target, setTarget] = useState(initialValue)
@@ -63,7 +67,7 @@ function OtpLoginModal({ onClose, onSuccess, initialValue = '', mode }: SharedMo
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [countdown, setCountdown] = useState(0)
+  const [countdown, setCountdown] = useOtpCountdown(0)
 
   const dialogRef = useRef<HTMLDialogElement>(null)
   const busyRef = useRef(false)
@@ -81,14 +85,6 @@ function OtpLoginModal({ onClose, onSuccess, initialValue = '', mode }: SharedMo
       previousFocus?.focus()
     }
   }, [])
-
-  useEffect(() => {
-    if (countdown <= 0) return
-    const timer = window.setTimeout(() => {
-      setCountdown((value) => Math.max(0, value - 1))
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [countdown])
 
   const sendOtp = async () => {
     if (busyRef.current || countdown > 0) return
@@ -154,6 +150,11 @@ function OtpLoginModal({ onClose, onSuccess, initialValue = '', mode }: SharedMo
         mode === 'email'
           ? await authApi.verifyLoginOtp(target, otp)
           : await authApi.verifyMobileOtp(target, otp)
+      if (!mountedRef.current) return
+      if (loginRes.mfaRequired && onMfaRequired) {
+        onMfaRequired()
+        return
+      }
       const meRes = await authApi.me()
       if (!mountedRef.current) return
       onSuccess(meRes.user?.role ?? loginRes.user?.role)
@@ -382,10 +383,26 @@ function OtpLoginModal({ onClose, onSuccess, initialValue = '', mode }: SharedMo
   )
 }
 
-export function EmailLoginModal({ initialEmail = '', onClose, onSuccess }: EmailLoginModalProps) {
-  return <OtpLoginModal mode="email" initialValue={initialEmail} onClose={onClose} onSuccess={onSuccess} />
+export function EmailLoginModal({ initialEmail = '', onClose, onSuccess, onMfaRequired }: EmailLoginModalProps) {
+  return (
+    <OtpLoginModal
+      mode="email"
+      initialValue={initialEmail}
+      onClose={onClose}
+      onSuccess={onSuccess}
+      onMfaRequired={onMfaRequired}
+    />
+  )
 }
 
-export function MobileLoginModal({ initialPhone = '', onClose, onSuccess }: MobileLoginModalProps) {
-  return <OtpLoginModal mode="mobile" initialValue={initialPhone} onClose={onClose} onSuccess={onSuccess} />
+export function MobileLoginModal({ initialPhone = '', onClose, onSuccess, onMfaRequired }: MobileLoginModalProps) {
+  return (
+    <OtpLoginModal
+      mode="mobile"
+      initialValue={initialPhone}
+      onClose={onClose}
+      onSuccess={onSuccess}
+      onMfaRequired={onMfaRequired}
+    />
+  )
 }

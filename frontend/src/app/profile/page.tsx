@@ -1,12 +1,17 @@
 'use client'
 
-import { Bell, CheckCircle2, CircleAlert, Loader2, Shield, User } from 'lucide-react'
+import { Bell, Loader2, ShieldCheck, User } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState, type FormEvent } from 'react'
-import { GhoomiAppShell } from '@/components/ghoomi/app-shell'
-import { useToast } from '@/components/ghoomi/toast-provider'
+import { AuthRequiredCard, FeedbackBanner, LoadingCard } from '@/components/common/FeedbackBanner'
+import { useToast } from '@/components/common/ToastProvider'
+import { GhoomiAppShell } from '@/components/layout/AppShell'
+import { SavedTravellersSection } from '@/components/profile/SavedTravellersSection'
+import { SecurityAndMfaSection } from '@/components/profile/SecurityAndMfaSection'
+import { TRAVEL_STYLE_OPTIONS } from '@/constants/travel'
 import type { AuthUser, UserPreferences } from '@/services/auth-api'
-import { ghoomiApi, type NotificationRecord } from '@/services/ghoomi-api'
+import { ghoomiApi } from '@/services/ghoomi-api'
+import type { NotificationRecord } from '@/types'
 
 export default function ProfilePage() {
   const { showToast } = useToast()
@@ -74,9 +79,11 @@ export default function ProfilePage() {
 
     try {
       const trimmedPhone = phone.trim()
+      const normalizedInputEmail = email.trim().toLowerCase()
+      const currentEmail = (user?.email || '').trim().toLowerCase()
       const res = await ghoomiApi.updateProfile({
         name: name.trim(),
-        email: email.trim().toLowerCase(),
+        ...(normalizedInputEmail && normalizedInputEmail !== currentEmail ? { email: normalizedInputEmail } : {}),
         ...(trimmedPhone ? { phone: trimmedPhone } : {}),
         preferences: {
           preferredCity: preferredCity.trim(),
@@ -113,36 +120,32 @@ export default function ProfilePage() {
       subtitle="Manage your personal details, travel preferences, and emergency contact. Changes update your existing account record in MongoDB."
     >
       {loading ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-8 text-sm text-muted-foreground shadow-sm">
-          <Loader2 aria-hidden="true" className="size-5 animate-spin text-primary" />
-          Loading your account profile...
-        </div>
+        <LoadingCard message="Loading your account profile..." />
       ) : !user ? (
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
-          <div className="flex items-start gap-3">
-            <Shield aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div>
-              <h2 className="font-display text-lg font-semibold text-foreground">Authentication required</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{authError || 'Please register or login first.'}</p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <Link
-                  href="/login"
-                  className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  Go to Login
-                </Link>
-                <Link
-                  href="/signup"
-                  className="inline-flex h-10 items-center rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground hover:border-primary/40"
-                >
-                  Create Account
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
+        <AuthRequiredCard
+          title="Authentication required"
+          message={authError || 'Please register or login first.'}
+        />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6">
+          {user.role === 'ADMIN' && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-xs">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="size-5 text-primary" />
+                <span>
+                  Signed in with <strong>Administrator</strong> privileges. Manage platform users, inquiries, providers, and audit logs.
+                </span>
+              </div>
+              <Link
+                href="/admin"
+                className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                Open Admin Console
+              </Link>
+            </div>
+          )}
+
+          <div className="grid gap-6 lg:grid-cols-3">
           <section className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-2">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
               <div className="flex items-center gap-2.5">
@@ -237,11 +240,11 @@ export default function ProfilePage() {
                     }}
                     className="recovery-input text-sm"
                   >
-                    <option value="balanced">Balanced</option>
-                    <option value="relaxed">Relaxed</option>
-                    <option value="adventure">Adventure</option>
-                    <option value="luxury">Luxury</option>
-                    <option value="budget">Budget</option>
+                    {TRAVEL_STYLE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
 
@@ -276,19 +279,7 @@ export default function ProfilePage() {
                 </label>
               </div>
 
-              {error && (
-                <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.06] px-3 py-2.5 text-xs font-medium text-destructive">
-                  <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-                  {error}
-                </p>
-              )}
-
-              {status && (
-                <p role="status" className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800">
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-                  {status}
-                </p>
-              )}
+              <FeedbackBanner error={error} status={status} />
 
               <button
                 type="submit"
@@ -333,6 +324,10 @@ export default function ProfilePage() {
               </ul>
             )}
           </aside>
+        </div>
+
+        <SavedTravellersSection />
+        <SecurityAndMfaSection user={user} onUserUpdated={hydrateUser} />
         </div>
       )}
     </GhoomiAppShell>

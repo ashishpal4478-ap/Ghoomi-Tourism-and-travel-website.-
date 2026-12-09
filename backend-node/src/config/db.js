@@ -2,6 +2,7 @@ const mongoose = require('mongoose')
 const env = require('./env')
 const { maskEmail } = require('../utils/mailer')
 const { maskPhone } = require('../utils/smsProvider')
+const { sanitizeLogText } = require('../utils/normalize')
 
 let lastConnectionError = null
 let listenersRegistered = false
@@ -11,7 +12,7 @@ function registerDatabaseListeners() {
   listenersRegistered = true
 
   mongoose.connection.on('error', (err) => {
-    lastConnectionError = err && err.message ? err.message : 'MongoDB connection error'
+    lastConnectionError = err && err.message ? sanitizeLogText(err.message) : 'MongoDB connection error'
     if (env.nodeEnv !== 'test') {
       console.error('[MongoDB] Runtime connection error:', lastConnectionError)
     }
@@ -168,7 +169,12 @@ async function connectToDatabase(uriOverride) {
     await mongoose.connect(uri, {
       dbName: env.dbName,
       autoIndex: false,
+      maxPoolSize: 20,
+      minPoolSize: 2,
       serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 8000,
+      socketTimeoutMS: 30000,
+      heartbeatFrequencyMS: 10000,
     })
 
     lastConnectionError = null
@@ -176,10 +182,27 @@ async function connectToDatabase(uriOverride) {
     await syncAllIndexesSafely()
     return { connected: true, dbName: mongoose.connection.name }
   } catch (err) {
-    lastConnectionError = err && err.message ? err.message : 'Unable to connect to MongoDB'
+    lastConnectionError = err && err.message ? sanitizeLogText(err.message) : 'Unable to connect to MongoDB'
     console.error('[MongoDB] Connection failed:', lastConnectionError)
     return { connected: false, error: lastConnectionError }
   }
+}
+
+async function pingDatabase() {
+  if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
+    return false
+  }
+  try {
+    await mongoose.connection.db.admin().command({ ping: 1 })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function disconnectFromDatabase() {
+  if (mongoose.connection.readyState === 0) return
+  await mongoose.disconnect()
 }
 
 function getDatabaseStatus() {
@@ -200,6 +223,8 @@ function getDatabaseStatus() {
 
 module.exports = {
   connectToDatabase,
+  disconnectFromDatabase,
+  pingDatabase,
   getDatabaseStatus,
   inspectUserDuplicates,
   syncAllIndexesSafely,

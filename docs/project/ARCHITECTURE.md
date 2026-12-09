@@ -52,7 +52,7 @@ Node.js + Express API (:5000 backend-node/)
 
 ---
 
-## 4. Existing Legacy Reference Docs (`docs/`)
+## 4. Existing Legacy Reference Docs (`docs/archive/consolidation-2026-12-05/`)
 
-Earlier consolidation documents remain available in `docs/`:
-- [API_DOCUMENTATION.md](../API_DOCUMENTATION.md) · [DATABASE_SCHEMA.md](../DATABASE_SCHEMA.md) · [MIGRATION_PLAN.md](../MIGRATION_PLAN.md) · [SYSTEM_ARCHITECTURE.md](../SYSTEM_ARCHITECTURE.md) · [FINAL_ARCHITECTURE.md](../FINAL_ARCHITECTURE.md) · [COMBINED_AUDIT.md](../COMBINED_AUDIT.md) · [FEATURE_AUDIT.md](../FEATURE_AUDIT.md) · [CONSOLIDATION_TRACKER.md](../CONSOLIDATION_TRACKER.md) · [TESTING_REPORT.md](../TESTING_REPORT.md).
+Earlier consolidation documents remain available in `docs/archive/consolidation-2026-12-05/`:
+- [API_DOCUMENTATION.md](../archive/consolidation-2026-12-05/API_DOCUMENTATION.md) · [DATABASE_SCHEMA.md](../archive/consolidation-2026-12-05/DATABASE_SCHEMA.md) · [MIGRATION_PLAN.md](../archive/consolidation-2026-12-05/MIGRATION_PLAN.md) · [SYSTEM_ARCHITECTURE.md](../archive/consolidation-2026-12-05/SYSTEM_ARCHITECTURE.md) · [FINAL_ARCHITECTURE.md](../archive/consolidation-2026-12-05/FINAL_ARCHITECTURE.md) · [COMBINED_AUDIT.md](../archive/consolidation-2026-12-05/COMBINED_AUDIT.md) · [FEATURE_AUDIT.md](../archive/consolidation-2026-12-05/FEATURE_AUDIT.md) · [CONSOLIDATION_TRACKER.md](../archive/consolidation-2026-12-05/CONSOLIDATION_TRACKER.md) · [TESTING_REPORT.md](../archive/consolidation-2026-12-05/TESTING_REPORT.md).

@@ -1,4 +1,6 @@
-function errorHandler(err, _req, res, _next) {
+const { sanitizeLogText } = require('../utils/normalize')
+
+function errorHandler(err, req, res, _next) {
   if (err && err.name === 'ValidationError') {
     const firstMsg = Object.values(err.errors || {})[0]?.message
     return res.status(400).json({
@@ -28,6 +30,13 @@ function errorHandler(err, _req, res, _next) {
     })
   }
 
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    return res.status(413).json({
+      success: false,
+      message: 'Request payload is too large.',
+    })
+  }
+
   if (err && err.message === 'CORS_ORIGIN_BLOCKED') {
     return res.status(403).json({
       success: false,
@@ -35,10 +44,12 @@ function errorHandler(err, _req, res, _next) {
     })
   }
 
-  console.error('[API Error]', err && err.message ? err.message : 'Unknown error')
+  const reqTag = req && req.requestId ? ` [${req.requestId}]` : ''
+  console.error(`[API Error]${reqTag}`, sanitizeLogText(err && err.message ? err.message : 'Unknown error'))
   return res.status(500).json({
     success: false,
     message: 'Something went wrong. Please try again.',
+    ...(req && req.requestId ? { requestId: req.requestId } : {}),
   })
 }
 

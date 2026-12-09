@@ -5,6 +5,7 @@ const User = require('../models/User')
 
 const SESSION_COOKIE = 'ghoomi_session'
 const RESET_GRANT_COOKIE = 'ghoomi_reset_grant'
+const MFA_CHALLENGE_COOKIE = 'ghoomi_mfa_challenge'
 const CSRF_COOKIE = 'XSRF-TOKEN'
 const OAUTH_STATE_COOKIE = 'ghoomi_oauth_state'
 const OAUTH_MODE_COOKIE = 'ghoomi_oauth_mode'
@@ -23,12 +24,13 @@ function getTokenVersion(user) {
   return Number.isInteger(user?.tokenVersion) ? user.tokenVersion : 0
 }
 
-function signSessionToken(user, rememberMe = false) {
+function signSessionToken(user, rememberMe = false, { mfaVerified = false } = {}) {
   return jwt.sign(
     {
       sub: user._id.toString(),
       role: user.role,
       tv: getTokenVersion(user),
+      mfa: Boolean(mfaVerified),
       type: 'session',
     },
     env.jwtSecret,
@@ -36,12 +38,49 @@ function signSessionToken(user, rememberMe = false) {
   )
 }
 
-function setSessionCookie(res, user, rememberMe = false) {
-  const token = signSessionToken(user, rememberMe)
+function setSessionCookie(res, user, rememberMe = false, opts = {}) {
+  const token = signSessionToken(user, rememberMe, opts)
   const maxAgeMs = rememberMe ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000
   res.cookie(SESSION_COOKIE, token, cookieOptions(maxAgeMs, true))
   setCsrfCookie(res, maxAgeMs)
   return token
+}
+
+function signMfaChallengeToken(user, rememberMe = false) {
+  return jwt.sign(
+    {
+      sub: user._id.toString(),
+      tv: getTokenVersion(user),
+      rememberMe: Boolean(rememberMe),
+      type: 'mfa_challenge',
+    },
+    env.jwtSecret,
+    { algorithm: 'HS256', expiresIn: '5m' }
+  )
+}
+
+function setMfaChallengeCookie(res, user, rememberMe = false) {
+  const token = signMfaChallengeToken(user, rememberMe)
+  res.cookie(MFA_CHALLENGE_COOKIE, token, cookieOptions(5 * 60 * 1000, true))
+  setCsrfCookie(res, 5 * 60 * 1000)
+  return token
+}
+
+function clearMfaChallengeCookie(res) {
+  res.clearCookie(MFA_CHALLENGE_COOKIE, {
+    httpOnly: true,
+    secure: env.cookieSecure,
+    sameSite: 'lax',
+    path: '/',
+  })
+}
+
+function verifyMfaChallengeToken(token) {
+  const decoded = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] })
+  if (!decoded || decoded.type !== 'mfa_challenge' || !decoded.sub) {
+    return null
+  }
+  return decoded
 }
 
 function clearSessionCookie(res) {
@@ -185,6 +224,7 @@ async function requireAuth(req, res, next) {
     req.authClaims = {
       iat: typeof decoded.iat === 'number' ? decoded.iat : 0,
       role: user.role,
+      mfaVerified: Boolean(decoded.mfa),
     }
     return next()
   } catch {
@@ -218,11 +258,15 @@ async function optionalAuth(req, _res, next) {
 module.exports = {
   SESSION_COOKIE,
   RESET_GRANT_COOKIE,
+  MFA_CHALLENGE_COOKIE,
   CSRF_COOKIE,
   OAUTH_STATE_COOKIE,
   OAUTH_MODE_COOKIE,
   setSessionCookie,
   clearSessionCookie,
+  setMfaChallengeCookie,
+  clearMfaChallengeCookie,
+  verifyMfaChallengeToken,
   setOAuthStateCookie,
   clearOAuthStateCookie,
   setOAuthModeCookie,

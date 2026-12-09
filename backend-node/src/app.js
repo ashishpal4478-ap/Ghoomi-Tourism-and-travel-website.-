@@ -6,6 +6,7 @@ const cookieParser = require('cookie-parser')
 const env = require('./config/env')
 const { apiLimiter, adminLimiter } = require('./middleware/rateLimiters')
 const { csrfAndOriginGuard } = require('./middleware/csrf')
+const { requestIdMiddleware } = require('./middleware/requestId')
 const { errorHandler } = require('./middleware/errorHandler')
 
 const healthRoutes = require('./routes/healthRoutes')
@@ -26,7 +27,9 @@ const { router: providerRoutes } = require('./routes/providerRoutes')
 function createApp() {
   const app = express()
 
+  app.disable('x-powered-by')
   app.set('trust proxy', env.trustProxy)
+  app.use(requestIdMiddleware)
   app.use(helmet())
   app.use(
     cors({
@@ -44,8 +47,9 @@ function createApp() {
         'Accept',
         'Origin',
         'X-XSRF-TOKEN',
+        'X-Request-Id',
       ],
-      exposedHeaders: ['XSRF-TOKEN'],
+      exposedHeaders: ['XSRF-TOKEN', 'X-Request-Id'],
     })
   )
   app.use(express.json({ limit: '256kb' }))

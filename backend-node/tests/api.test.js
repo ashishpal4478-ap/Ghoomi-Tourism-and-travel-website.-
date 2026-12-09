@@ -24,7 +24,7 @@ test('MongoDB connection failure handling returns graceful error and 503', async
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect()
   }
-  const res = await connectToDatabase('mongodb+srv://dbghoomi:YOUR_PASSWORD@ghoomi.94jveet.mongodb.net/ghoomi_db')
+  const res = await connectToDatabase('mongodb+srv://YOUR_DB_USER:YOUR_PASSWORD@YOUR_CLUSTER.mongodb.net/ghoomi_db')
   assert.equal(res.connected, false)
   assert.ok(res.error)
 

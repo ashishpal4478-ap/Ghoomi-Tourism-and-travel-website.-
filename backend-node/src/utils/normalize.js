@@ -123,6 +123,23 @@ function isSafeIntegerMinor(val) {
   return typeof val === 'number' && Number.isInteger(val) && Number.isSafeInteger(val) && val >= 0
 }
 
+/**
+ * Redacts PII (emails, phone numbers), database URIs, and bearer/JWT tokens
+ * from strings before writing diagnostic or error logs.
+ */
+function sanitizeLogText(raw, maxLen = 300) {
+  if (typeof raw !== 'string') return 'Unknown error'
+  return raw
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s'"]+/gi, 'mongodb://[REDACTED]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[JWT_REDACTED]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[EMAIL_REDACTED]')
+    .replace(/(?:\+91|91)?[6-9]\d{9}\b|\+\d{10,15}\b/g, '[PHONE_REDACTED]')
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+    .slice(0, maxLen)
+}
+
 module.exports = {
   EMAIL_REGEX,
   USERNAME_REGEX,
@@ -137,4 +154,5 @@ module.exports = {
   passwordStrengthError,
   sanitizeText,
   isSafeIntegerMinor,
+  sanitizeLogText,
 }

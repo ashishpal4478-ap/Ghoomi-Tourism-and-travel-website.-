@@ -23,24 +23,29 @@ Ghoomi-Tourism-and-travel-website.-/
 │   ├── src/
 │   │   ├── config/                # db.js (MongoDB + safe index sync), env.js
 │   │   ├── middleware/            # auth.js, csrf.js, dbReady.js, errorHandler.js, rateLimiters.js, role.js, validate.js
-│   │   ├── models/                # User, Booking, Package, Payment, Review, ContactMessage, Notification
-│   │   ├── routes/                # authRoutes, userRoutes, packageRoutes, bookingRoutes, reviewRoutes, contactRoutes, notificationRoutes, paymentRoutes, healthRoutes
-│   │   ├── services/              # oauthService.js
-│   │   ├── scripts/               # seedPackages.js (insert-only starter package seeder)
-│   │   ├── utils/                 # mailer.js, smsProvider.js (MSG91), normalize.js, schemas.js
+│   │   ├── controllers/           # 14 thin request controllers (auth, user, trip, booking, catalog, admin, provider, etc.)
+│   │   ├── models/                # 18 Mongoose models (User, Booking, Package, Catalog, Trip, Safety, Admin)
+│   │   ├── routes/                # 14 declarative HTTP routers (middleware + validators -> controllers)
+│   │   ├── services/              # oauthService.js, otpService.js, tripService.js
+│   │   ├── validators/            # Domain Zod schemas (auth, user, booking, trip, admin, common)
+│   │   ├── scripts/               # seedPackages.js, seedDestinations.js (insert-only starter seeders)
+│   │   ├── utils/                 # apiResponse.js, budgetCalc.js, mailer.js, normalize.js, packageRef.js, queryHelpers.js, smsProvider.js
 │   │   ├── app.js
 │   │   └── server.js
-│   ├── tests/                     # 9 automated Node test suites (*.test.js)
+│   ├── tests/                     # 16 automated Node test suites (*.test.js)
 │   └── .env.example
 ├── frontend/                      # Next.js 16.5.0 frontend
 │   ├── public/                    # Landing video/poster/SVG assets + dashboard imagery
 │   ├── src/
 │   │   ├── app/                   # /, /login, /signup, /verify-otp, /forgot-password, /reset-password, /oauth/complete, /dashboard, /profile, /bookings, /reviews, /contact
-│   │   ├── components/            # auth/ (Variation 3 UI + OTP modals + OAuth hook), dashboard/, landing/, ghoomi/
+│   │   ├── components/            # common/, layout/, auth/, dashboard/, booking/, landing/
+│   │   ├── hooks/ & constants/    # Reusable hooks (useOtpCountdown, useSessionUser) & UI/route constants
+│   │   ├── types/ & lib/          # Shared TS types, cn(), date/currency formatters
 │   │   └── services/              # auth-api.ts, ghoomi-api.ts
 │   └── .env.example
 ├── backend/                       # Legacy Java/MySQL backend (kept as migration reference)
-├── docs/                          # Architecture, schema, migration & testing docs
+├── docs/                          # Modular project, tracking, dev guides & docs/archive/
+├── archive/                       # Archived snapshots, frontend backups & legacy audit dumps
 ├── tracker.md                     # Feature & milestone status board
 └── HANDOVER.md                    # This handover guide
 ```

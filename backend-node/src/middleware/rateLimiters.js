@@ -3,8 +3,9 @@ const rateLimit = require('express-rate-limit')
 const isTest = process.env.NODE_ENV === 'test'
 
 /**
- * NOTE: Uses process-local MemoryStore for single-instance deployment.
- * Multi-instance horizontal scaling requires a shared store (e.g., rate-limit-redis).
+ * NOTE: Uses process-local MemoryStore by default for single-instance deployment.
+ * Multi-instance horizontal scaling supports passing `storeFactory(bucketName)`
+ * (for example, wrapping `rate-limit-redis` backed by REDIS_URL).
  */
 function createRateLimiters({
   windowMs = 15 * 60 * 1000,
@@ -12,12 +13,17 @@ function createRateLimiters({
   otpMax = isTest ? 500 : 10,
   adminMax = isTest ? 500 : 60,
   apiMax = isTest ? 1000 : 200,
+  storeFactory = null,
 } = {}) {
+  const buildStoreOption = (bucket) =>
+    typeof storeFactory === 'function' ? { store: storeFactory(bucket) } : {}
+
   const authLimiter = rateLimit({
     windowMs,
     max: authMax,
     standardHeaders: true,
     legacyHeaders: false,
+    ...buildStoreOption('auth'),
     message: {
       success: false,
       message: 'Too many authentication attempts. Please try again later.',
@@ -29,6 +35,7 @@ function createRateLimiters({
     max: otpMax,
     standardHeaders: true,
     legacyHeaders: false,
+    ...buildStoreOption('otp'),
     message: {
       success: false,
       message: 'Too many OTP requests. Please wait before trying again.',
@@ -40,6 +47,7 @@ function createRateLimiters({
     max: adminMax,
     standardHeaders: true,
     legacyHeaders: false,
+    ...buildStoreOption('admin'),
     message: {
       success: false,
       message: 'Too many administrative requests. Please slow down and try again.',
@@ -51,6 +59,7 @@ function createRateLimiters({
     max: apiMax,
     standardHeaders: true,
     legacyHeaders: false,
+    ...buildStoreOption('api'),
     message: {
       success: false,
       message: 'Too many requests. Please slow down and try again.',

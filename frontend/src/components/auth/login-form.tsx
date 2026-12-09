@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AuthField } from './auth-field'
 import { EmailLoginModal, MobileLoginModal } from './email-login-modal'
+import { MfaChallengeModal } from './mfa-challenge-modal'
 import { Checkbox, Divider, EmailButton, FormAlert, FormShell, FormStatus, GoogleButton, MobileButton, PrimaryButton, staggerStyle } from './form-parts'
 import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
@@ -29,7 +30,7 @@ export function LoginForm({ active, onSwitch, className }: { active: boolean; on
   const [needsVerification, setNeedsVerification] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const [otpModalMode, setOtpModalMode] = useState<'email' | 'mobile' | null>(null)
+  const [otpModalMode, setOtpModalMode] = useState<'email' | 'mobile' | 'mfa' | null>(null)
   const form = useFormState(FIELDS, validate, () => { setError(null); setNeedsVerification(false); setStatus(null) })
   const s = (i: number) => staggerStyle(i, 1)
   const identifierField = form.field('identifier')
@@ -67,6 +68,9 @@ export function LoginForm({ active, onSwitch, className }: { active: boolean; on
       return () => {
         active = false
       }
+    } else if (oauthStatus === 'mfa_required') {
+      setStatus('Google identity verified. Complete two-factor authentication below.')
+      setOtpModalMode('mfa')
     } else if (oauthStatus === 'error') {
       const rawMessage = params.get('message')
       let msg = 'Google authentication was not completed.'
@@ -108,6 +112,12 @@ export function LoginForm({ active, onSwitch, className }: { active: boolean; on
         password: form.values.password,
         rememberMe: rememberChecked,
       })
+      if (response.mfaRequired) {
+        const challengeMsg = response.message || 'Two-factor authentication code required.'
+        setStatus(challengeMsg)
+        setOtpModalMode('mfa')
+        return
+      }
       const msg = response.message || 'Login successful!'
       setStatus(msg)
       showToast({ type: 'success', title: 'Welcome back', message: msg })
@@ -254,6 +264,7 @@ export function LoginForm({ active, onSwitch, className }: { active: boolean; on
         <EmailLoginModal
           initialEmail={!emailError(form.values.identifier) ? form.values.identifier.trim().toLowerCase() : ''}
           onClose={() => setOtpModalMode(null)}
+          onMfaRequired={() => setOtpModalMode('mfa')}
           onSuccess={(role) => {
             setOtpModalMode(null)
             const okMsg = 'Login successful!'
@@ -268,12 +279,26 @@ export function LoginForm({ active, onSwitch, className }: { active: boolean; on
         <MobileLoginModal
           initialPhone={isMobileNumber(form.values.identifier) ? form.values.identifier.trim() : ''}
           onClose={() => setOtpModalMode(null)}
+          onMfaRequired={() => setOtpModalMode('mfa')}
           onSuccess={(role) => {
             setOtpModalMode(null)
             const okMsg = 'Mobile number verified and signed in successfully.'
             setStatus(okMsg)
             showToast({ type: 'success', title: 'Welcome back', message: okMsg })
             router.push(getPostLoginRoute(role))
+          }}
+        />
+      )}
+
+      {active && otpModalMode === 'mfa' && (
+        <MfaChallengeModal
+          onClose={() => setOtpModalMode(null)}
+          onSuccess={(verifiedUser) => {
+            setOtpModalMode(null)
+            const okMsg = 'Two-factor authentication verified. Welcome back!'
+            setStatus(okMsg)
+            showToast({ type: 'success', title: 'Welcome back', message: okMsg })
+            router.push(getPostLoginRoute(verifiedUser.role))
           }}
         />
       )}

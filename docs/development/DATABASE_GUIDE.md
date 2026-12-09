@@ -1,7 +1,7 @@
 # GHOOMI — Database Guide (MongoDB `ghoomi_db`)
 
-**Active Database:** MongoDB (`ghoomi_db`) via Mongoose `9.13.3+` (`autoIndex: false`; safe index sync in `backend-node/src/config/db.js`).  
-**Connection Safety:** `registerDatabaseListeners()` logs runtime `error` / `disconnected` events without exposing URIs or credentials, and `inspectUserDuplicates()` masks PII in duplicate warnings (`maskEmail`/`maskPhone`) while preventing unsafe index drops.
+**Active Database:** MongoDB (`ghoomi_db`) via Mongoose `9.13.3+` (`autoIndex: false`, `maxPoolSize: 20`, `minPoolSize: 2`, `socketTimeoutMS: 30000`; safe index sync & `disconnectFromDatabase()` in `backend-node/src/config/db.js`).  
+**Connection Safety:** `registerDatabaseListeners()` logs sanitized runtime `error` / `disconnected` events without exposing URIs or credentials, `inspectUserDuplicates()` masks PII (`maskEmail`/`maskPhone`), list queries enforce bounded `.limit()` defaults (`maxLimit: 100`), and `cancelBooking` uses atomic `findOneAndUpdate` against confirmation/payment races. *(Note: Multi-document date-rebuild cascades remain sequential when running on standalone MongoDB without a replica set).*
 **Cloud Requirements (`SEC-017` — Manual Atlas Verification Needed):** Ensure MongoDB Atlas enforces TLS, least-privilege DB user RBAC, encrypted automated backups, and restricted IP allowlists in the Atlas Console before production deployment.
 
 ---

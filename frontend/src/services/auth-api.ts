@@ -25,6 +25,10 @@ export type AuthUser = {
   email: string
   phone: string
   phoneVerified?: boolean
+  emailVerified?: boolean
+  mfaEnabled?: boolean
+  authProviders?: string[]
+  verificationStatus?: 'VERIFIED' | 'PENDING_EMAIL'
   accountType: 'traveller' | 'partner_application'
   role: 'USER' | 'PARTNER_APPLICANT' | 'ADMIN'
   businessCategories?: string[]
@@ -40,7 +44,38 @@ export type AuthUser = {
   updatedAt?: string
 }
 
-export type AuthResponse = ApiSuccess & { user: AuthUser }
+export type AuthResponse = ApiSuccess & {
+  user: AuthUser
+}
+
+export type LoginChallengeResponse = ApiSuccess & {
+  user?: AuthUser
+  mfaRequired?: boolean
+}
+
+export type MfaStatusResponse = ApiSuccess & {
+  mfaEnabled: boolean
+  enrolledAt: string | null
+  recoveryCodesRemaining: number
+}
+
+export type MfaSetupResponse = ApiSuccess & {
+  secret: string
+  otpauthUri: string
+  expiresInSeconds: number
+}
+
+export type MfaEnableResponse = ApiSuccess & {
+  mfaEnabled: boolean
+  recoveryCodes: string[]
+  user: AuthUser
+}
+
+export type MfaVerifyResponse = ApiSuccess & {
+  user: AuthUser
+  usedRecoveryCode?: boolean
+  recoveryCodesRemaining?: number
+}
 
 export type RegisterResponse = ApiSuccess & {
   user: AuthUser
@@ -176,10 +211,20 @@ export async function apiRequest<T extends ApiSuccess>(
   return body as T
 }
 
+const SESSION_DEDUPE_TTL_MS = 2000
+let inFlightMePromise: Promise<AuthResponse> | null = null
+let cachedMeResult: { data: AuthResponse; expiresAt: number } | null = null
+
+export function invalidateSessionCache() {
+  inFlightMePromise = null
+  cachedMeResult = null
+}
+
 export const authApi = {
   initCsrf: () => apiRequest<ApiSuccess>('/auth/csrf', { method: 'GET' }),
   login: async (input: LoginInput) => {
-    const res = await apiRequest<AuthResponse>('/auth/login', { method: 'POST', payload: input })
+    invalidateSessionCache()
+    const res = await apiRequest<LoginChallengeResponse>('/auth/login', { method: 'POST', payload: input })
     clearTransientAuthStorage()
     return res
   },
@@ -191,11 +236,13 @@ export const authApi = {
       signal,
     })
   },
-  verifySignupOtp: (email: string, otp: string) =>
-    apiRequest<AuthResponse>('/auth/signup/verify-otp', {
+  verifySignupOtp: (email: string, otp: string) => {
+    invalidateSessionCache()
+    return apiRequest<AuthResponse>('/auth/signup/verify-otp', {
       method: 'POST',
       payload: { email, otp },
-    }),
+    })
+  },
   resendSignupOtp: (email: string) =>
     apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/auth/signup/resend-otp', {
       method: 'POST',
@@ -206,26 +253,81 @@ export const authApi = {
       method: 'POST',
       payload: { email },
     }),
-  verifyLoginOtp: (email: string, otp: string) =>
-    apiRequest<AuthResponse>('/auth/email/verify-otp', {
+  verifyLoginOtp: (email: string, otp: string) => {
+    invalidateSessionCache()
+    return apiRequest<LoginChallengeResponse>('/auth/email/verify-otp', {
       method: 'POST',
       payload: { email, otp },
-    }),
+    })
+  },
   sendMobileOtp: (phone: string) =>
     apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/auth/mobile/send-otp', {
       method: 'POST',
       payload: { phone },
     }),
-  verifyMobileOtp: (phone: string, otp: string) =>
-    apiRequest<AuthResponse>('/auth/mobile/verify-otp', {
+  verifyMobileOtp: (phone: string, otp: string) => {
+    invalidateSessionCache()
+    return apiRequest<LoginChallengeResponse>('/auth/mobile/verify-otp', {
       method: 'POST',
       payload: { phone, otp },
+    })
+  },
+  getMfaStatus: () => apiRequest<MfaStatusResponse>('/auth/mfa/status', { method: 'GET' }),
+  setupMfa: () => apiRequest<MfaSetupResponse>('/auth/mfa/setup', { method: 'POST', payload: {} }),
+  enableMfa: async (totpCode: string) => {
+    invalidateSessionCache()
+    return apiRequest<MfaEnableResponse>('/auth/mfa/enable', {
+      method: 'POST',
+      payload: { totpCode },
+    })
+  },
+  verifyMfaChallenge: async (code: string) => {
+    invalidateSessionCache()
+    const res = await apiRequest<MfaVerifyResponse>('/auth/mfa/verify', {
+      method: 'POST',
+      payload: { code },
+    })
+    clearTransientAuthStorage()
+    return res
+  },
+  regenerateRecoveryCodes: (code: string) =>
+    apiRequest<ApiSuccess & { recoveryCodes: string[] }>('/auth/mfa/recovery', {
+      method: 'POST',
+      payload: { code },
     }),
+  disableMfa: async (input: { password?: string; code: string }) => {
+    invalidateSessionCache()
+    return apiRequest<ApiSuccess & { mfaEnabled: boolean; user: AuthUser }>('/auth/mfa/disable', {
+      method: 'POST',
+      payload: input,
+    })
+  },
   logout: async () => {
+    invalidateSessionCache()
     clearTransientAuthStorage()
     return apiRequest<ApiSuccess>('/auth/logout', { method: 'POST', payload: {} })
   },
-  me: () => apiRequest<AuthResponse>('/auth/me', { method: 'GET' }),
+  me: (options?: { bypassCache?: boolean }) => {
+    const bypass = Boolean(options?.bypassCache)
+    if (!bypass && cachedMeResult && Date.now() < cachedMeResult.expiresAt) {
+      return Promise.resolve(cachedMeResult.data)
+    }
+    if (!bypass && inFlightMePromise) {
+      return inFlightMePromise
+    }
+    const reqPromise = apiRequest<AuthResponse>('/auth/me', { method: 'GET' })
+      .then((res) => {
+        cachedMeResult = { data: res, expiresAt: Date.now() + SESSION_DEDUPE_TTL_MS }
+        return res
+      })
+      .finally(() => {
+        if (inFlightMePromise === reqPromise) {
+          inFlightMePromise = null
+        }
+      })
+    inFlightMePromise = reqPromise
+    return reqPromise
+  },
   forgotPassword: (email: string) =>
     apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/auth/password/forgot', {
       method: 'POST',

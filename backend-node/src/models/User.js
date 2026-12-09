@@ -173,6 +173,15 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    mfa: {
+      enabled: { type: Boolean, default: false },
+      enrolledAt: { type: Date, default: null },
+      lastUsedStep: { type: Number, default: -1, select: false },
+      secretEncrypted: { type: String, select: false },
+      pendingSecretEncrypted: { type: String, select: false },
+      pendingCreatedAt: { type: Date, select: false },
+      recoveryCodeHashes: { type: [String], default: [], select: false },
+    },
     lastLoginAt: {
       type: Date,
     },
@@ -223,6 +232,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     role: this.role,
     authProviders: Array.isArray(this.authProviders) && this.authProviders.length > 0 ? this.authProviders : ['local'],
     emailVerified: Boolean(this.emailVerifiedAt),
+    mfaEnabled: Boolean(this.mfa && this.mfa.enabled),
     verificationStatus: this.verificationStatus || 'VERIFIED',
     avatarUrl: this.avatarUrl || '',
     businessCategories: this.businessCategories || [],

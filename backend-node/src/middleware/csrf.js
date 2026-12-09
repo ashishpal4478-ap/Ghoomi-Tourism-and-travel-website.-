@@ -1,6 +1,6 @@
 const crypto = require('crypto')
 const env = require('../config/env')
-const { CSRF_COOKIE, SESSION_COOKIE, RESET_GRANT_COOKIE } = require('./auth')
+const { CSRF_COOKIE, SESSION_COOKIE, RESET_GRANT_COOKIE, MFA_CHALLENGE_COOKIE } = require('./auth')
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -65,7 +65,8 @@ function csrfAndOriginGuard(req, res, next) {
 
   const csrfCookie = req.cookies && req.cookies[CSRF_COOKIE]
   const hasCookieCredential = Boolean(
-    req.cookies && (req.cookies[SESSION_COOKIE] || req.cookies[RESET_GRANT_COOKIE])
+    req.cookies &&
+      (req.cookies[SESSION_COOKIE] || req.cookies[RESET_GRANT_COOKIE] || req.cookies[MFA_CHALLENGE_COOKIE])
   )
   if (csrfCookie || hasCookieCredential) {
     const csrfHeader = req.headers['x-xsrf-token']
