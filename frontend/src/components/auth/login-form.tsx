@@ -20,6 +20,10 @@ import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
 import { loginIdentifierError, normalizeLoginIdentifier } from './validation'
 import { authApi } from '@/services/auth-api'
+import {
+  resolveAuthDestination,
+  getAuthDestination
+} from '@/lib/auth-navigation'
 import { EmailLoginModal } from './email-login-modal'
 import { useGoogleAuth } from './use-google-auth'
 
@@ -117,6 +121,11 @@ export function LoginForm({
         )
       })
 
+      // Verify the authenticated backend session
+      // and determine the destination using the actual account role.
+
+      const { destination } = await resolveAuthDestination()
+
       const msg = response.message || 'Login successful!'
 
       setStatus(msg)
@@ -127,7 +136,8 @@ export function LoginForm({
         message: msg
       })
 
-      router.push('/profile')
+      // Navigate according to the verified account role.
+      router.replace(destination)
 
     } catch (e) {
       const msg =
@@ -427,7 +437,10 @@ export function LoginForm({
         <EmailLoginModal
           initialEmail=""
           onClose={() => setEmailModalOpen(false)}
-          onSuccess={() => {
+          onSuccess={(user) => {
+            // Determine destination using the verified backend role.
+            const destination = getAuthDestination(user)
+
             setEmailModalOpen(false)
 
             showToast({
@@ -436,10 +449,11 @@ export function LoginForm({
               message: 'Email login successful.'
             })
 
-            router.push('/profile')
+            router.replace(destination)
           }}
         />
       )}
+
 
     </FormShell>
   )

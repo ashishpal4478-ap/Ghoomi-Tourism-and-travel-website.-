@@ -1,7 +1,16 @@
-import { apiRequest, type ApiSuccess, type AuthUser, type UserPreferences } from './auth-api'
+import {
+  authApi,
+  apiRequest,
+  type ApiSuccess,
+  type AuthUser,
+  type UserPreferences
+} from './auth-api'
+
+import { isProfileComplete } from '@/lib/auth-navigation'
 
 export type ProfileUpdateInput = {
   name?: string
+  username?: string
   email?: string
   phone?: string
   preferences?: Partial<UserPreferences>
@@ -10,6 +19,11 @@ export type ProfileUpdateInput = {
     businessType?: string
     city?: string
   }
+}
+export type ProfileCompletionInput = {
+  name?: string
+  username?: string
+  phone?: string
 }
 
 export type TravelPackage = {
@@ -102,9 +116,88 @@ export type NotificationRecord = {
 }
 
 export const ghoomiApi = {
-  getProfile: () => apiRequest<ApiSuccess & { user: AuthUser }>('/users/profile', { method: 'GET' }),
+  getProfile: () =>
+    apiRequest<ApiSuccess & { user: AuthUser }>(
+      '/users/profile',
+      { method: 'GET' }
+    ),
+
   updateProfile: (input: ProfileUpdateInput) =>
-    apiRequest<ApiSuccess & { user: AuthUser }>('/users/profile', { method: 'PUT', payload: input }),
+    apiRequest<ApiSuccess & { user: AuthUser }>(
+      '/users/profile',
+      { method: 'PUT', payload: input }
+    ),
+
+  // Complete missing account details and verify persistence.
+  completeProfile: async (
+    input: ProfileCompletionInput
+  ): Promise<AuthUser> => {
+
+    const { user: currentUser } = await authApi.me()
+
+    if (
+      currentUser.isActive !== true ||
+      currentUser.role !== 'USER'
+    ) {
+      throw new Error(
+        'Your account is not authorized for this action.'
+      )
+    }
+
+    const payload: ProfileCompletionInput = {}
+
+    if (!currentUser.name?.trim() && input.name) {
+      payload.name = input.name.trim()
+    }
+
+    if (!currentUser.username?.trim() && input.username) {
+      payload.username = input.username.trim().toLowerCase()
+    }
+
+    if (!currentUser.phone?.trim() && input.phone) {
+      payload.phone = input.phone.trim()
+    }
+
+    if (Object.keys(payload).length > 0) {
+      await apiRequest<ApiSuccess & { user: AuthUser }>(
+        '/users/profile',
+        {
+          method: 'PUT',
+          payload,
+        }
+      )
+    }
+
+    // Fetch the actual updated account from the backend.
+    const { user } = await authApi.me()
+
+    if (
+      user.id !== currentUser.id ||
+      user.isActive !== true ||
+      user.role !== 'USER'
+    ) {
+      throw new Error(
+        'Your authenticated session could not be verified.'
+      )
+    }
+
+    if (!isProfileComplete(user)) {
+      throw new Error(
+        'Your profile is still incomplete. The server has not confirmed all required details.'
+      )
+    }
+
+    if (
+      payload.username &&
+      user.username !== payload.username
+    ) {
+      throw new Error(
+        'The server did not confirm your selected username.'
+      )
+    }
+
+    return user
+  },
 
   getPackages: () => apiRequest<ApiSuccess & { packages: TravelPackage[] }>('/packages', { method: 'GET' }),
 

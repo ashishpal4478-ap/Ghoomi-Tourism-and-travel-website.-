@@ -2,11 +2,13 @@
 
 import { Calendar, CheckCircle2, CircleAlert, Loader2, MapPin, Plus, Shield, Trash2 } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { CompleteProfileModal } from '@/components/auth/complete-profile-modal'
+import { isProfileComplete } from '@/lib/auth-navigation'
 import { GhoomiAppShell } from '@/components/ghoomi/app-shell'
 import { useToast } from '@/components/ghoomi/toast-provider'
 import { authApi, type AuthUser } from '@/services/auth-api'
-import { ghoomiApi, type BookingRecord, type PassengerInput, type TravelPackage } from '@/services/ghoomi-api'
+import { ghoomiApi, type BookingRecord, type PassengerInput, type TravelPackage, type ProfileCompletionInput } from '@/services/ghoomi-api'
 
 function createSubmissionKey() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -19,6 +21,8 @@ export default function BookingsPage() {
   const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const submissionLock = useRef(false)
+  const [profileUser, setProfileUser] = useState<AuthUser | null>(null)
   const [user, setUser] = useState<AuthUser | null>(null)
   const [packages, setPackages] = useState<TravelPackage[]>([])
   const [bookings, setBookings] = useState<BookingRecord[]>([])
@@ -35,7 +39,7 @@ export default function BookingsPage() {
   const [pickupLocation, setPickupLocation] = useState('')
   const [destination, setDestination] = useState('')
   const [travellerCount, setTravellerCount] = useState(1)
-  const [passengers, setPassengers] = useState<PassengerInput[]>([{ name: '', age: 28, category: 'ADULT' }])
+  const [passengers, setPassengers] = useState<PassengerInput[]>([{ name: '', category: 'ADULT' }])
   const [notes, setNotes] = useState('')
   const [idempotencyKey, setIdempotencyKey] = useState(createSubmissionKey)
 
@@ -78,27 +82,52 @@ export default function BookingsPage() {
 
   const addPassengerRow = () => {
     if (passengers.length >= 10) return
-    setPassengers((prev) => [...prev, { name: '', age: 25, category: 'ADULT' }])
+    setPassengers((prev) => [...prev, { name: '', category: 'ADULT' }])
   }
 
   const removePassengerRow = (idx: number) => {
     setPassengers((prev) => prev.filter((_, i) => i !== idx))
   }
 
+  const handleProfileSave = async (details: ProfileCompletionInput) => {
+    if (!profileUser) throw new Error('No profile selected.')
+    const { user: current } = await authApi.me()
+    if (current.id !== profileUser.id || current.role !== 'USER' || !current.isActive) {
+      throw new Error('Your session has changed. Please sign in again.')
+    }
+    const updated = await ghoomiApi.completeProfile(details)
+    if (updated.id !== profileUser.id || !isProfileComplete(updated)) {
+      throw new Error('Profile completion could not be verified.')
+    }
+    setUser(updated)
+    setCustomerName(updated.name)
+    setCustomerEmail(updated.email)
+    setCustomerPhone(updated.phone)
+    setProfileUser(null)
+    setStatus('Profile saved. Review your booking details and submit again.')
+    showToast({ type: 'success', title: 'Profile completed', message: 'Review your booking and submit when ready.' })
+  }
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (submitting) return
+    if (submissionLock.current || profileUser || !user) return
+    submissionLock.current = true
+    setSubmitting(true)
     setError(null)
     setStatus(null)
-    if (!serviceName.trim() || !travelDate || !destination.trim() || !customerName.trim() || !customerEmail.trim() || !customerPhone.trim()) {
-      const msg = 'Invalid information. Please check your details.'
-      setError(msg)
-      showToast({ type: 'error', title: 'Check your details', message: msg })
-      return
-    }
-    setSubmitting(true)
-
     try {
+      const { user: current } = await authApi.me()
+      if (current.id !== user.id || current.isActive !== true || current.role !== 'USER') {
+        throw new Error('Your account or session is not authorized for booking. Please sign in again.')
+      }
+      setUser(current)
+      if (!isProfileComplete(current)) {
+        setProfileUser(current)
+        return
+      }
+      if (!serviceName.trim() || !travelDate || !destination.trim() || !customerName.trim() || !customerEmail.trim() || !customerPhone.trim()) {
+        throw new Error('Invalid information. Please check your details.')
+      }
       const cleanedPassengers = passengers
         .map((p) => ({ ...p, name: p.name.trim() }))
         .filter((p) => p.name.length > 0)
@@ -130,6 +159,7 @@ export default function BookingsPage() {
       setError(msg)
       showToast({ type: 'error', title: 'Booking failed', message: msg })
     } finally {
+      submissionLock.current = false
       setSubmitting(false)
     }
   }
@@ -350,7 +380,7 @@ export default function BookingsPage() {
                       value={p.age ?? ''}
                       onChange={(e) =>
                         setPassengers((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, age: Number(e.target.value) || 0 } : row))
+                          prev.map((row, i) => (i === idx ? { ...row, age: e.target.value === '' ? undefined : Number(e.target.value) } : row))
                         )
                       }
                       className="recovery-input text-xs sm:col-span-2"
@@ -412,7 +442,7 @@ export default function BookingsPage() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !!profileUser}
                 className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_rgb(37_99_235/0.55)] transition hover:bg-primary/90 disabled:opacity-60"
               >
                 {submitting && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
@@ -459,6 +489,14 @@ export default function BookingsPage() {
             )}
           </section>
         </div>
+      )}
+      {profileUser && (
+        <CompleteProfileModal
+          key={profileUser.id}
+          user={profileUser}
+          onClose={() => setProfileUser(null)}
+          onSave={handleProfileSave}
+        />
       )}
     </GhoomiAppShell>
   )

@@ -37,6 +37,7 @@ import {
 import DashboardHeader from './DashboardHeader'
 import DashboardSidebar from './DashboardSidebar'
 import s from './dashboard.module.css'
+import { signOut, LOGOUT_REDIRECT } from '@/lib/auth-session'
 
 type Data<T> = {
   state: 'loading' | 'ready' | 'error'
@@ -68,10 +69,10 @@ function dateText(v: string) {
   return Number.isNaN(d.getTime())
     ? v
     : d.toLocaleDateString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric'
-      })
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    })
 }
 
 function money(v: number) {
@@ -264,12 +265,23 @@ export default function Dashboard({
     setMessage('')
 
     try {
-      await authApi.logout()
+      await signOut()
 
+      // Clear authenticated account information.
       setUser(null)
+
+      // Clear private dashboard data.
+      setBookings(initial<BookingRecord>())
+      setNotifications(initial<NotificationRecord>())
+      setPackages(initial<TravelPackage>())
+
+      // Reset dashboard state.
+      setMenu(false)
       setSession('loading')
 
-      router.replace('/')
+      // Redirect to public landing page.
+      router.replace(LOGOUT_REDIRECT)
+      router.refresh()
 
     } catch (e) {
       setMessage(
@@ -277,6 +289,7 @@ export default function Dashboard({
           ? e.message
           : 'Logout failed. Please try again.'
       )
+
     } finally {
       setBusy(false)
     }
@@ -433,9 +446,8 @@ export default function Dashboard({
       {/* DYNAMIC SIDEBAR LAYOUT */}
 
       <div
-        className={`${s.layout} ${
-          menu ? s.layoutOpen : s.layoutClosed
-        }`}
+        className={`${s.layout} ${menu ? s.layoutOpen : s.layoutClosed
+          }`}
       >
 
         <DashboardSidebar
@@ -725,9 +737,8 @@ export default function Dashboard({
                       >
 
                         <span
-                          className={`${s.dot} ${
-                            n.read ? s.read : ''
-                          }`}
+                          className={`${s.dot} ${n.read ? s.read : ''
+                            }`}
                         />
 
                         <div>
@@ -1115,7 +1126,7 @@ export default function Dashboard({
                 </p>
 
               ) : user?.preferences?.emergencyContactName &&
-                   user.preferences.emergencyContactPhone ? (
+                user.preferences.emergencyContactPhone ? (
 
                 <p>
                   {user.preferences.emergencyContactName}

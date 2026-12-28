@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/components/ghoomi/toast-provider'
 import { authApi } from '@/services/auth-api'
+import { resolveAuthDestination } from '@/lib/auth-navigation'
 
 type Options = {
     active: boolean
@@ -141,10 +142,10 @@ export function useGoogleAuth({ active, pending, setPending, setError, setStatus
             if (timeout !== undefined) window.clearTimeout(timeout)
 
             try {
-                // Verify the real backend authentication session.
-                // Never trust the popup message alone.
+                // Verify the real backend authentication session
+                // and determine the destination using the verified role.
 
-                await authApi.me()
+                const { destination } = await resolveAuthDestination()
 
                 if (disposed) return
 
@@ -156,7 +157,8 @@ export function useGoogleAuth({ active, pending, setPending, setError, setStatus
                     message: 'Google login successful.'
                 })
 
-                router.push('/profile')
+                // Redirect according to the authenticated account role.
+                router.replace(destination)
 
             } catch {
                 if (disposed) return

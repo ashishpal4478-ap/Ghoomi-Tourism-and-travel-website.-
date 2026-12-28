@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Mail, ShieldCheck, X, ArrowLeft, ArrowRight, Loader2 } from 'lucide-react'
-import { authApi } from '@/services/auth-api'
+import { authApi, type AuthUser } from '@/services/auth-api'
+import { getAuthDestination } from '@/lib/auth-navigation'
 import { emailError } from './validation'
 
 type EmailLoginModalProps = {
     onClose: () => void
-    onSuccess: () => void
+    onSuccess: (user: AuthUser) => void
     initialEmail?: string
 }
 
@@ -119,12 +120,16 @@ export function EmailLoginModal({
         try {
             await authApi.verifyLoginOtp(email, otp)
 
-            // Confirm genuine authenticated session.
-            await authApi.me()
+            // Confirm genuine authenticated backend session.
+            const { user } = await authApi.me()
 
             if (!mountedRef.current) return
 
-            onSuccess()
+            // Validate account status and role before reporting success.
+            getAuthDestination(user)
+
+            // Pass the verified user to the parent component.
+            onSuccess(user)
 
         } catch (e) {
             if (!mountedRef.current) return
