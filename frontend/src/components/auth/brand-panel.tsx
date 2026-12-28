@@ -1,4 +1,3 @@
-
 import { Compass, Plane } from 'lucide-react'
 import Image from 'next/image'
 import type { CSSProperties } from 'react'
@@ -20,7 +19,7 @@ function getBackgroundImage(
     return '/images/ghoomi-signup-beach.webp'
   }
 
-  return '/images/ghoomi-traveller.png'
+  return '/images/ghoomi-landscape.png'
 }
 
 function Wordmark({
@@ -297,26 +296,22 @@ export function BrandPanel({
         <div className="brand-intro absolute inset-0">
           <div
             data-mode={mode}
-            className="brand-media absolute inset-y-0 left-[-25%] w-[150%]"
+            className="brand-media absolute inset-y-0 left-[-25%] h-full w-[150%]"
           >
+            {/* Load original background image directly */}
             <Image
               src={backgroundImage}
               alt={
                 recovery
-                  ? 'Scenic mountain lake and winding roads'
+                  ? 'Scenic travel landscape'
                   : mode === 'signup'
                     ? 'Tropical beach with turquoise water and palm trees'
-                    : 'Beautiful alpine mountain landscape and winding road'
+                    : 'Scenic mountain landscape'
               }
               fill
               priority
-              sizes="1560px"
-              className={cn(
-                'object-cover',
-                mode === 'signup' && !recovery
-                  ? 'object-center'
-                  : 'object-center'
-              )}
+              unoptimized
+              className="object-cover object-center"
             />
           </div>
 
@@ -355,12 +350,14 @@ export function MobileBrandHeader({
 
   return (
     <div className="brand-intro relative h-56 overflow-hidden bg-ink md:hidden">
+
+      {/* Load original mobile background directly */}
       <Image
         src={backgroundImage}
         alt="GHOOMI travel landscape"
         fill
         priority
-        sizes="100vw"
+        unoptimized
         className="object-cover object-center"
       />
 

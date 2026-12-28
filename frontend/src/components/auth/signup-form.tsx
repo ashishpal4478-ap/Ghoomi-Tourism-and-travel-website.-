@@ -1,8 +1,8 @@
 'use client'
 
-import { Building2, IdCard, Lock, Mail, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
+import { Building2, Lock, Mail, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { AuthField } from './auth-field'
 import { CATEGORIES, CategoryPicker, type CategoryId } from './category-picker'
 import {
@@ -119,7 +119,7 @@ export function SignupForm({
   const usernameTaken = usernameAuthEnabled && validUsername && currentAvailability === 'taken'
   const usernameAvailable = usernameAuthEnabled && validUsername && currentAvailability === 'available'
   const usernameHint = !validUsername
-    ? '4–20 letters, numbers, underscores or dots.'
+    ? ''
     : !usernameAuthEnabled
       ? 'Availability check is not enabled yet.'
       : usernameTaken
@@ -141,10 +141,6 @@ export function SignupForm({
 
   const animationClass =
     slideDirection === 'back' ? 'admin-step-back' : 'admin-step-forward'
-
-  const swapDir = {
-    ['--dir' as string]: isAdmin ? 1 : -1,
-  } as CSSProperties
 
   const changeRole = (next: Role) => {
     if (next === role || pending) return
@@ -289,249 +285,258 @@ export function SignupForm({
 
   return (
     <FormShell active={active} className={className}>
-      <div className="mb-4 flex flex-col gap-2">
-        <h2
-          className="stagger-item font-display text-3xl font-bold text-foreground"
-          style={s(0)}
-        >
-          Create your account
-        </h2>
-
-        <div className="stagger-item overflow-hidden" style={s(1)}>
-          <p
-            key={role}
-            className="mode-swap text-sm text-muted-foreground"
-            style={swapDir}
+      {/* GLASS SIGNUP CONTAINER */}
+      <div
+        className="
+    ghoomi-signup-glass
+    relative
+    w-full
+    rounded-[22px]
+    border
+    border-slate-300/60
+    bg-gradient-to-br
+    from-white/75
+    via-slate-50/40
+    to-blue-50/30
+    p-4
+    sm:p-5
+    backdrop-blur-2xl
+    shadow-[0_8px_32px_rgba(15,23,42,0.08),inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_3px_rgba(148,163,184,0.12)]
+  "
+      >
+        <div className="mb-5 flex flex-col gap-2">
+          <h2
+            className="stagger-item font-display text-[26px] font-bold text-foreground"
+            style={s(0)}
           >
-            {isAdmin
-              ? 'Request a business partnership and welcome travellers.'
-              : 'Start planning better journeys with Ghoomi.'}
-          </p>
+            Create your account
+          </h2>
         </div>
-      </div>
 
-      <div className="stagger-item mb-3" style={s(2)}>
-        <RoleSelector value={role} onChange={changeRole} />
-      </div>
-
-      {/* STEP 1 — BUSINESS CATEGORY */}
-      {isAdmin && adminStep === 'category' && (
-        <div className="stagger-item" style={s(3)}>
-          <div key="category" className={`${animationClass} space-y-3`}>
-            <p className="text-xs font-medium text-primary">
-              Step 1 of 3 · Choose a business category
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Select Hotels, Restaurants, or Tours to continue.
-            </p>
-            <CategoryPicker
-              selected={categories}
-              onToggle={chooseCategory}
-            />
-          </div>
+        <div className="stagger-item mb-3" style={s(2)}>
+          <RoleSelector value={role} onChange={changeRole} />
         </div>
-      )}
 
-      {(!isAdmin || adminStep !== 'category') && (
-        <form
-          noValidate
-          onSubmit={handleSubmit}
-          className="stagger-item flex flex-col gap-3"
-          style={s(3)}
-        >
-          {/* USER SIGNUP / ADMIN STEP 2 */}
-          {(!isAdmin || adminStep === 'account') && (
-            <div
-              key="account"
-              className={`${isAdmin ? animationClass : ''} space-y-3`}
-            >
-              {isAdmin && (
-                <p className="text-xs font-medium text-primary">
-                  Step 2 of 3 · {categoryTitle} · Account details
-                </p>
-              )}
-
-              <AuthField
-                className="stagger-item"
-                style={s(3)}
-                {...form.field('name')}
-                label="Full Name"
-                icon={IdCard}
-                autoComplete="name"
+        {/* STEP 1 — BUSINESS CATEGORY */}
+        {isAdmin && adminStep === 'category' && (
+          <div className="stagger-item" style={s(3)}>
+            <div key="category" className={`${animationClass} space-y-3`}>
+              <p className="text-xs font-medium text-primary">
+                Step 1 of 3 · Choose a business category
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Select Hotels, Restaurants, or Tours to continue.
+              </p>
+              <CategoryPicker
+                selected={categories}
+                onToggle={chooseCategory}
               />
+            </div>
+          </div>
+        )}
 
-              <div className="stagger-item" style={s(4)}>
+        {(!isAdmin || adminStep !== 'category') && (
+          <form
+            noValidate
+            onSubmit={handleSubmit}
+            className="stagger-item flex flex-col gap-3"
+            style={s(3)}
+          >
+            {/* USER SIGNUP / ADMIN STEP 2 */}
+            {(!isAdmin || adminStep === 'account') && (
+              <div
+                key="account"
+                className={`${isAdmin ? animationClass : ''} space-y-3`}
+              >
+                {isAdmin && (
+                  <p className="text-xs font-medium text-primary">
+                    Step 2 of 3 · {categoryTitle} · Account details
+                  </p>
+                )}
+
                 <AuthField
-                  {...form.field('username')}
-                  onChange={(event) => {
-                    if (normalizeUsername(event.target.value) !== normalizedUsername) setAvailability(null)
-                    form.field('username').onChange(event)
-                  }}
-                  label="Username"
-                  icon={User}
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={20}
-                  aria-describedby={usernameHintId}
-                  disabled={pending}
-                  valid={usernameAvailable}
-                  invalid={usernameTaken}
+                  className="stagger-item"
+                  style={s(3)}
+                  {...form.field('name')}
+                  label="Full Name"
+                  autoComplete="name"
+                />
+
+                <div className="stagger-item" style={s(4)}>
+                  <AuthField
+                    {...form.field('username')}
+                    onChange={(event) => {
+                      if (normalizeUsername(event.target.value) !== normalizedUsername) setAvailability(null)
+                      form.field('username').onChange(event)
+                    }}
+                    label="Username"
+                    icon={User}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={20}
+                    aria-describedby={usernameHint ? usernameHintId : undefined}
+                    disabled={pending}
+                    valid={usernameAvailable}
+                    invalid={usernameTaken}
+                    required
+                  />
+                  {usernameHint && (
+                    <p
+                      id={usernameHintId}
+                      role="status"
+                      aria-live="polite"
+                      className={`mt-1 text-xs ${usernameTaken ? 'text-destructive' : usernameAvailable ? 'text-secondary' : 'text-muted-foreground'}`}
+                    >
+                      {usernameHint}
+                    </p>
+                  )}
+                </div>
+
+                <AuthField
+                  className="stagger-item"
+                  style={s(4)}
+                  {...form.field('email')}
+                  type="email"
+                  label="Email Address"
+                  icon={Mail}
+                  autoComplete="email"
                   required
                 />
-                <p
-                  id={usernameHintId}
-                  role="status"
-                  aria-live="polite"
-                  className={`mt-1 text-xs ${usernameTaken ? 'text-destructive' : usernameAvailable ? 'text-secondary' : 'text-muted-foreground'}`}
-                >
-                  {usernameHint}
-                </p>
-              </div>
-
-              <AuthField
-                className="stagger-item"
-                style={s(4)}
-                {...form.field('email')}
-                type="email"
-                label="Email Address"
-                icon={Mail}
-                autoComplete="email"
-                required
-              />
-              <AuthField
-                className="stagger-item"
-                style={s(5)}
-                {...form.field('phone')}
-                type="tel"
-                label="Phone Number"
-                icon={Phone}
-                autoComplete="tel"
-              />
-
-              <div className="stagger-item" style={s(5)}>
                 <AuthField
-                  {...form.field('password')}
+                  className="stagger-item"
+                  style={s(5)}
+                  {...form.field('phone')}
+                  type="tel"
+                  label="Phone Number"
+                  icon={Phone}
+                  autoComplete="tel"
+                />
+
+                <div className="stagger-item" style={s(5)}>
+                  <AuthField
+                    {...form.field('password')}
+                    type="password"
+                    label="Password"
+                    icon={Lock}
+                    autoComplete="new-password"
+                  />
+                </div>
+
+                <AuthField
+                  className="stagger-item"
+                  style={s(6)}
+                  {...form.field('confirm')}
                   type="password"
-                  label="Password"
-                  icon={Lock}
+                  label="Confirm Password"
+                  icon={ShieldCheck}
                   autoComplete="new-password"
                 />
               </div>
+            )}
 
-              <AuthField
-                className="stagger-item"
-                style={s(6)}
-                {...form.field('confirm')}
-                type="password"
-                label="Confirm Password"
-                icon={ShieldCheck}
-                autoComplete="new-password"
-              />
-            </div>
-          )}
+            {/* ADMIN STEP 3 — BUSINESS DETAILS */}
+            {isAdmin && adminStep === 'business' && selectedCategory && fields && (
+              <div key="business" className={`${animationClass} space-y-3`}>
+                <p className="text-xs font-medium text-primary">
+                  Step 3 of 3 · {categoryTitle} · Business details
+                </p>
 
-          {/* ADMIN STEP 3 — BUSINESS DETAILS */}
-          {isAdmin && adminStep === 'business' && selectedCategory && fields && (
-            <div key="business" className={`${animationClass} space-y-3`}>
-              <p className="text-xs font-medium text-primary">
-                Step 3 of 3 · {categoryTitle} · Business details
-              </p>
+                <AuthField
+                  name="businessName"
+                  label={fields.name}
+                  icon={Building2}
+                  value={businessName}
+                  required
+                  onChange={(e) => {
+                    setBusinessName(e.target.value)
+                    setError(null)
+                  }}
+                />
 
-              <AuthField
-                name="businessName"
-                label={fields.name}
-                icon={Building2}
-                value={businessName}
-                required
-                onChange={(e) => {
-                  setBusinessName(e.target.value)
-                  setError(null)
-                }}
-              />
+                <AuthField
+                  name="businessType"
+                  label={fields.type}
+                  icon={Building2}
+                  value={businessType}
+                  required
+                  onChange={(e) => {
+                    setBusinessType(e.target.value)
+                    setError(null)
+                  }}
+                />
 
-              <AuthField
-                name="businessType"
-                label={fields.type}
-                icon={Building2}
-                value={businessType}
-                required
-                onChange={(e) => {
-                  setBusinessType(e.target.value)
-                  setError(null)
-                }}
-              />
+                <AuthField
+                  name="businessCity"
+                  label="City"
+                  icon={MapPin}
+                  value={businessCity}
+                  required
+                  autoComplete="address-level2"
+                  onChange={(e) => {
+                    setBusinessCity(e.target.value)
+                    setError(null)
+                  }}
+                />
 
-              <AuthField
-                name="businessCity"
-                label="City"
-                icon={MapPin}
-                value={businessCity}
-                required
-                autoComplete="address-level2"
-                onChange={(e) => {
-                  setBusinessCity(e.target.value)
-                  setError(null)
-                }}
-              />
-
-              <button
-                type="button"
-                onClick={() => previousStep('account')}
-                className="text-sm font-medium text-primary hover:underline"
-              >
-                Back to Account Details
-              </button>
-            </div>
-          )}
-
-          {/* WIZARD NAVIGATION */}
-          {isAdmin && adminStep === 'account' ? (
-            <div className="flex flex-col gap-2 pt-2">
-              <button
-                type="button"
-                onClick={continueToBusiness}
-                className="h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-              >
-                Continue to Business Details
-              </button>
-
-              <button
-                type="button"
-                onClick={() => previousStep('category')}
-                className="text-sm font-medium text-primary hover:underline"
-              >
-                Back to Categories
-              </button>
-            </div>
-          ) : (
-            <div className="mt-2 flex flex-col gap-3">
-              <div className="stagger-item" style={s(7)}>
-                <PrimaryButton loading={pending}>
-                  Create Account
-                </PrimaryButton>
+                <button
+                  type="button"
+                  onClick={() => previousStep('account')}
+                  className="text-sm font-medium text-primary hover:underline"
+                >
+                  Back to Account Details
+                </button>
               </div>
-            </div>
-          )}
+            )}
 
-          <FormAlert message={error} />
-          <FormStatus message={status} />
-        </form>
-      )}
+            {/* WIZARD NAVIGATION */}
+            {isAdmin && adminStep === 'account' ? (
+              <div className="flex flex-col gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={continueToBusiness}
+                  className="h-11 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  Continue to Business Details
+                </button>
 
-      <p
-        className="stagger-item mt-2 text-center text-sm text-muted-foreground"
-        style={s(11)}
-      >
-        {'Already have an account? '}
-        <button
-          type="button"
-          onClick={onSwitch}
-          className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:underline"
+                <button
+                  type="button"
+                  onClick={() => previousStep('category')}
+                  className="text-sm font-medium text-primary hover:underline"
+                >
+                  Back to Categories
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2 flex flex-col gap-3">
+                <div className="stagger-item" style={s(7)}>
+                  <PrimaryButton loading={pending}>
+                    Create Account
+                  </PrimaryButton>
+                </div>
+              </div>
+            )}
+
+            {error && <FormAlert message={error} />}
+            {status && <FormStatus message={status} />}
+          </form>
+        )}
+
+        <p
+          className="stagger-item mt-3 text-center text-sm text-muted-foreground"
+          style={s(11)}
         >
-          Login
-        </button>
-      </p>
+          {'Already have an account? '}
+          <button
+            type="button"
+            onClick={onSwitch}
+            className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:underline"
+          >
+            Login
+          </button>
+        </p>
+      </div>
     </FormShell>
   )
 }

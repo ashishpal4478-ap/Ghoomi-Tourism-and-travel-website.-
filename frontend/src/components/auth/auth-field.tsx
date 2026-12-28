@@ -25,7 +25,7 @@ type AuthFieldProps = Omit<
   'placeholder'
 > & {
   label: string
-  icon: LucideIcon
+  icon?: LucideIcon
   error?: string
   valid?: boolean
   invalid?: boolean
@@ -158,13 +158,15 @@ export function AuthField({
               ? 'h-[50px] pt-4 text-[15px]'
               : 'h-12 pt-4 text-sm',
 
-            // Space for icons
+            // Dynamic spacing for optional icons
 
             isPassword
               ? large
                 ? 'pr-16'
                 : 'pr-14'
-              : 'pr-8',
+              : Icon || valid
+                ? 'pr-8'
+                : 'pr-0',
 
             // Border styling
 
@@ -261,7 +263,9 @@ export function AuthField({
           )}
         >
 
-          {!isPassword && (
+          {/* Render field icon only when provided */}
+
+          {!isPassword && Icon && (
 
             <Icon
               strokeWidth={1.8}
