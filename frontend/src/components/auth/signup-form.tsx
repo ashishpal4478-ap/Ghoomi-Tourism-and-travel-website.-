@@ -6,9 +6,6 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { AuthField } from './auth-field'
 import { CATEGORIES, CategoryPicker, type CategoryId } from './category-picker'
 import {
-  Divider,
-  EmailButton,
-  GoogleButton,
   FormAlert,
   FormShell,
   FormStatus,
@@ -20,9 +17,7 @@ import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
 import { emailError, passwordError, usernameError, phoneError, normalizeUsername, normalizeMobileNumber } from './validation'
 import { authApi, AuthApiError, isUsernameAuthEnabled, type UsernameRegistrationInput } from '@/services/auth-api'
-import { resolveAuthDestination, getAuthDestination } from '@/lib/auth-navigation'
-import { useGoogleAuth } from './use-google-auth'
-import { EmailLoginModal } from './email-login-modal'
+import { resolveAuthDestination } from '@/lib/auth-navigation'
 
 type Availability = { username: string; status: 'checking' | 'available' | 'taken' | 'unavailable' }
 
@@ -85,8 +80,6 @@ export function SignupForm({
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const [socialPending, setSocialPending] = useState(false)
-  const [emailModalOpen, setEmailModalOpen] = useState(false)
 
   const form = useFormState(FIELDS, validate, () => {
     setStatus(null)
@@ -141,14 +134,7 @@ export function SignupForm({
   const usernameHintId = useId()
   const s = (i: number) => staggerStyle(i, -1)
   const isAdmin = role === 'admin'
-  const authBusy = pending || socialPending || emailModalOpen
-  const handleGoogle = useGoogleAuth({
-    active: active && !isAdmin,
-    pending: authBusy,
-    setPending: setSocialPending,
-    setError,
-    setStatus,
-  })
+  const authBusy = pending
   const selectedCategory = categories[0] ?? null
   const fields = selectedCategory ? getBusinessFields(selectedCategory) : null
   const categoryTitle = CATEGORIES.find(
@@ -559,7 +545,7 @@ export function SignupForm({
             ) : (
               <div className="mt-2 flex flex-col gap-3">
                 <div className="stagger-item" style={s(7)}>
-                  <PrimaryButton loading={pending || socialPending}>
+                  <PrimaryButton loading={pending}>
                     Create Account
                   </PrimaryButton>
                 </div>
@@ -569,27 +555,6 @@ export function SignupForm({
             {error && <FormAlert message={error} />}
             {status && <FormStatus message={status} />}
           </form>
-        )}
-
-        {!isAdmin && (
-          <div className="stagger-item mt-4 flex flex-col gap-3" style={s(9)}>
-            <Divider sizeVariant="large" />
-            <GoogleButton
-              onClick={handleGoogle}
-              disabled={authBusy}
-              sizeVariant="large"
-            />
-            <EmailButton
-              disabled={authBusy}
-              sizeVariant="large"
-              onClick={() => {
-                if (authBusy) return
-                setError(null)
-                setStatus(null)
-                setEmailModalOpen(true)
-              }}
-            />
-          </div>
         )}
 
         <p
@@ -608,22 +573,6 @@ export function SignupForm({
         </p>
       </div>
 
-      {active && !isAdmin && emailModalOpen && (
-        <EmailLoginModal
-          initialEmail={form.values.email}
-          onClose={() => setEmailModalOpen(false)}
-          onSuccess={(user) => {
-            const destination = getAuthDestination(user)
-            setEmailModalOpen(false)
-            showToast({
-              type: 'success',
-              title: 'Authentication successful',
-              message: 'Welcome to GHOOMI.',
-            })
-            router.replace(destination)
-          }}
-        />
-      )}
     </FormShell>
   )
 }
