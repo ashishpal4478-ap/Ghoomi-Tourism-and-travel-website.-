@@ -138,6 +138,8 @@ const env = {
   },
   // Disabled by default until SMS OTP provider credentials and verification flow are ready.
   mobileLoginEnabled: process.env.MOBILE_LOGIN_ENABLED === 'true',
+  syncIndexesOnBoot:
+    String(process.env.SYNC_INDEXES_ON_BOOT || 'false').trim().toLowerCase() === 'true',
   normalizeMongoUri,
   assertRequiredSecrets,
 }
