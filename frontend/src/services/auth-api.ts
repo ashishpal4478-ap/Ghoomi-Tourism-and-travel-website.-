@@ -21,11 +21,11 @@ export type ApiSuccess = {
 export type UserPreferences = {
   preferredCity: string
   travelStyle:
-    | 'relaxed'
-    | 'balanced'
-    | 'adventure'
-    | 'luxury'
-    | 'budget'
+  | 'relaxed'
+  | 'balanced'
+  | 'adventure'
+  | 'luxury'
+  | 'budget'
 
   currency: string
   emergencyContactName: string
@@ -47,13 +47,13 @@ export type AuthUser = {
   phone: string
 
   accountType:
-    | 'traveller'
-    | 'partner_application'
+  | 'traveller'
+  | 'partner_application'
 
   role:
-    | 'USER'
-    | 'PARTNER_APPLICANT'
-    | 'ADMIN'
+  | 'USER'
+  | 'PARTNER_APPLICANT'
+  | 'ADMIN'
 
   businessCategories?: string[]
 
@@ -91,8 +91,8 @@ export type RegistrationInput = {
   password: string
 
   accountType:
-    | 'traveller'
-    | 'partner_application'
+  | 'traveller'
+  | 'partner_application'
 
   businessCategories?: string[]
 
@@ -195,11 +195,11 @@ export async function apiRequest<
   path: string,
   options: {
     method?:
-      | 'GET'
-      | 'POST'
-      | 'PUT'
-      | 'PATCH'
-      | 'DELETE'
+    | 'GET'
+    | 'POST'
+    | 'PUT'
+    | 'PATCH'
+    | 'DELETE'
 
     payload?: object
     signal?: AbortSignal
@@ -229,8 +229,8 @@ export async function apiRequest<
 
         headers: options.payload
           ? {
-              'Content-Type': 'application/json'
-            }
+            'Content-Type': 'application/json'
+          }
           : undefined,
 
         body: options.payload
@@ -263,7 +263,7 @@ export async function apiRequest<
 
     const message =
       typeof body.message === 'string' &&
-      body.message.length < 250
+        body.message.length < 250
 
         ? body.message
 
@@ -479,12 +479,13 @@ export const authApi = {
   // AUTHENTICATED USER SESSION
   // =========================================
 
-  me: () =>
+  me: (signal?: AbortSignal) =>
 
     apiRequest<AuthResponse>(
       '/auth/me',
       {
         method: 'GET',
+        signal,
       }
     ),
 

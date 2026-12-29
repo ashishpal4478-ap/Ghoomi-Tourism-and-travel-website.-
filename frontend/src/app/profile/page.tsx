@@ -2,7 +2,7 @@
 
 import { Bell, CheckCircle2, CircleAlert, Loader2, Shield, User } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GhoomiAppShell } from '@/components/ghoomi/app-shell'
 import { useToast } from '@/components/ghoomi/toast-provider'
 import type { AuthUser, UserPreferences } from '@/services/auth-api'
@@ -12,6 +12,7 @@ export default function ProfilePage() {
   const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const savingLock = useRef(false)
   const [user, setUser] = useState<AuthUser | null>(null)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [authError, setAuthError] = useState<string | null>(null)
@@ -61,7 +62,7 @@ export default function ProfilePage() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (saving) return
+    if (savingLock.current || !user) return
     setError(null)
     setStatus(null)
     if (!name.trim() || !email.trim() || !phone.trim()) {
@@ -70,6 +71,7 @@ export default function ProfilePage() {
       showToast({ type: 'error', title: 'Check your details', message: msg })
       return
     }
+    savingLock.current = true
     setSaving(true)
 
     try {
@@ -85,7 +87,7 @@ export default function ProfilePage() {
         },
       })
       hydrateUser(res.user)
-      const msg = res.message || 'Data updated successfully!'
+      const msg = 'Your profile changes have been saved.'
       setStatus(msg)
       showToast({ type: 'success', title: 'Profile updated', message: msg })
     } catch (err) {
@@ -93,6 +95,7 @@ export default function ProfilePage() {
       setError(msg)
       showToast({ type: 'error', title: 'Update failed', message: msg })
     } finally {
+      savingLock.current = false
       setSaving(false)
     }
   }
@@ -163,141 +166,143 @@ export default function ProfilePage() {
               )}
             </div>
 
-            <form noValidate onSubmit={handleSubmit} className="space-y-5">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Full Name</span>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value)
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    className="recovery-input text-sm"
-                  />
-                </label>
+            <form noValidate onSubmit={handleSubmit} aria-busy={saving} className="space-y-5">
+              <fieldset disabled={saving} className="min-w-0 space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Full Name</span>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value)
+                        setError(null)
+                        setStatus(null)
+                      }}
+                      className="recovery-input text-sm"
+                    />
+                  </label>
 
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Email Address</span>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value)
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    className="recovery-input text-sm"
-                  />
-                </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Email Address</span>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        setError(null)
+                        setStatus(null)
+                      }}
+                      className="recovery-input text-sm"
+                    />
+                  </label>
 
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Mobile Number</span>
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => {
-                      setPhone(e.target.value)
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    placeholder="+919876543210"
-                    className="recovery-input text-sm"
-                  />
-                </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Mobile Number</span>
+                    <input
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => {
+                        setPhone(e.target.value)
+                        setError(null)
+                        setStatus(null)
+                      }}
+                      placeholder="+919876543210"
+                      className="recovery-input text-sm"
+                    />
+                  </label>
 
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Preferred Departure City</span>
-                  <input
-                    type="text"
-                    value={preferredCity}
-                    onChange={(e) => {
-                      setPreferredCity(e.target.value)
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    placeholder="e.g. New Delhi, Mumbai"
-                    className="recovery-input text-sm"
-                  />
-                </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Preferred Departure City</span>
+                    <input
+                      type="text"
+                      value={preferredCity}
+                      onChange={(e) => {
+                        setPreferredCity(e.target.value)
+                        setError(null)
+                        setStatus(null)
+                      }}
+                      placeholder="e.g. New Delhi, Mumbai"
+                      className="recovery-input text-sm"
+                    />
+                  </label>
 
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Travel Style</span>
-                  <select
-                    value={travelStyle}
-                    onChange={(e) => {
-                      setTravelStyle(e.target.value as UserPreferences['travelStyle'])
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    className="recovery-input text-sm"
-                  >
-                    <option value="balanced">Balanced</option>
-                    <option value="relaxed">Relaxed</option>
-                    <option value="adventure">Adventure</option>
-                    <option value="luxury">Luxury</option>
-                    <option value="budget">Budget</option>
-                  </select>
-                </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Travel Style</span>
+                    <select
+                      value={travelStyle}
+                      onChange={(e) => {
+                        setTravelStyle(e.target.value as UserPreferences['travelStyle'])
+                        setError(null)
+                        setStatus(null)
+                      }}
+                      className="recovery-input text-sm"
+                    >
+                      <option value="balanced">Balanced</option>
+                      <option value="relaxed">Relaxed</option>
+                      <option value="adventure">Adventure</option>
+                      <option value="luxury">Luxury</option>
+                      <option value="budget">Budget</option>
+                    </select>
+                  </label>
 
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Emergency Contact Name</span>
-                  <input
-                    type="text"
-                    value={emergencyContactName}
-                    onChange={(e) => {
-                      setEmergencyContactName(e.target.value)
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    placeholder="Optional family/friend contact"
-                    className="recovery-input text-sm"
-                  />
-                </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Emergency Contact Name</span>
+                    <input
+                      type="text"
+                      value={emergencyContactName}
+                      onChange={(e) => {
+                        setEmergencyContactName(e.target.value)
+                        setError(null)
+                        setStatus(null)
+                      }}
+                      placeholder="Optional family/friend contact"
+                      className="recovery-input text-sm"
+                    />
+                  </label>
 
-                <label className="block sm:col-span-2">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Emergency Contact Mobile</span>
-                  <input
-                    type="tel"
-                    value={emergencyContactPhone}
-                    onChange={(e) => {
-                      setEmergencyContactPhone(e.target.value)
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    placeholder="Optional 10-digit or +91 mobile number"
-                    className="recovery-input text-sm"
-                  />
-                </label>
-              </div>
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Emergency Contact Mobile</span>
+                    <input
+                      type="tel"
+                      value={emergencyContactPhone}
+                      onChange={(e) => {
+                        setEmergencyContactPhone(e.target.value)
+                        setError(null)
+                        setStatus(null)
+                      }}
+                      placeholder="Optional 10-digit or +91 mobile number"
+                      className="recovery-input text-sm"
+                    />
+                  </label>
+                </div>
 
-              {error && (
-                <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.06] px-3 py-2.5 text-xs font-medium text-destructive">
-                  <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-                  {error}
-                </p>
-              )}
+                {error && (
+                  <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.06] px-3 py-2.5 text-xs font-medium text-destructive">
+                    <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+                    {error}
+                  </p>
+                )}
 
-              {status && (
-                <p role="status" className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800">
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-                  {status}
-                </p>
-              )}
+                {status && (
+                  <p role="status" className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800">
+                    <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+                    {status}
+                  </p>
+                )}
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_rgb(37_99_235/0.55)] transition hover:bg-primary/90 disabled:opacity-60"
-              >
-                {saving && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
-                {saving ? 'Saving changes...' : 'Save Profile Changes'}
-              </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_rgb(37_99_235/0.55)] transition hover:bg-primary/90 disabled:opacity-60"
+                >
+                  {saving && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+                  {saving ? 'Saving changes...' : 'Save Profile Changes'}
+                </button>
+              </fieldset>
             </form>
           </section>
 

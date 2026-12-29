@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, useRef, useCallback, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -29,6 +29,7 @@ import {
 import { authApi, AuthApiError, type AuthUser } from '@/services/auth-api'
 import {
   ghoomiApi,
+  type ProfileCompletionInput,
   type BookingRecord,
   type NotificationRecord,
   type TravelPackage
@@ -36,12 +37,38 @@ import {
 
 import DashboardHeader from './DashboardHeader'
 import DashboardSidebar from './DashboardSidebar'
+import {
+  SectionSkeleton,
+  EmptyState,
+  ErrorState,
+  SessionExpiredState,
+  IncompleteProfileState,
+  FirstTimeUserState,
+  OfflineState,
+} from './DashboardStates'
+import {
+  getMissingProfileFields,
+  isProfileComplete,
+} from '@/lib/auth-navigation'
+
+import { CompleteProfileModal } from '@/components/auth/complete-profile-modal'
 import s from './dashboard.module.css'
 import { signOut, LOGOUT_REDIRECT } from '@/lib/auth-session'
+
+const REQUEST_TIMEOUT = 15000
+
+function requestDeadline() {
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, REQUEST_TIMEOUT)
+  return { signal: controller.signal, timedOut: () => timedOut, finish: () => clearTimeout(timer), cancel: () => { clearTimeout(timer); controller.abort() } }
+}
 
 type Data<T> = {
   state: 'loading' | 'ready' | 'error'
   items: T[]
+  refreshing?: boolean
+  refreshError?: string
 }
 
 const initial = <T,>(): Data<T> => ({
@@ -90,14 +117,22 @@ export default function Dashboard({
 }) {
 
   const router = useRouter()
+  const sessionValid = useRef(false)
 
   const [user, setUser] = useState<AuthUser | null>(null)
 
   const [session, setSession] = useState<
-    'loading' | 'ready' | 'error'
+    'loading' | 'ready' | 'error' | 'expired'
   >('loading')
 
+  const [showOnboarding, setShowOnboarding] = useState(false)
+
+  const [profileModalOpen, setProfileModalOpen] = useState(false)
+
   const [retry, setRetry] = useState(0)
+  const [bookingsRetry, setBookingsRetry] = useState(0)
+  const [notificationsRetry, setNotificationsRetry] = useState(0)
+  const [packagesRetry, setPackagesRetry] = useState(0)
 
   // Sidebar remains closed by default.
   const [menu, setMenu] = useState(false)
@@ -122,6 +157,33 @@ export default function Dashboard({
     useState(initial<TravelPackage>)
 
   const [marking, setMarking] = useState(false)
+  const [isOffline, setIsOffline] = useState(false)
+  const [reconnecting, setReconnecting] = useState(false)
+  const [lastSynced, setLastSynced] = useState<number | null>(null)
+  const offlineRef = useRef(false)
+  const reconnectLock = useRef(false)
+  const readOnly = isOffline || reconnecting
+
+  useEffect(() => {
+    if (preview) return
+    const offline = () => {
+      offlineRef.current = true
+      setIsOffline(true)
+      setProfileModalOpen(false)
+      setMenu(false)
+    }
+    const online = () => {
+      // Keep read-only mode until authentication is verified.
+      if (offlineRef.current) setRetry(v => v + 1)
+    }
+    if (!navigator.onLine) offline()
+    window.addEventListener('offline', offline)
+    window.addEventListener('online', online)
+    return () => {
+      window.removeEventListener('offline', offline)
+      window.removeEventListener('online', online)
+    }
+  }, [preview])
 
   // ==========================================
   // NEW: CLOSE SIDEBAR USING ESCAPE KEY
@@ -150,83 +212,60 @@ export default function Dashboard({
 
     let alive = true
 
-    setSession('loading')
-    setUser(null)
-    setBookings(initial())
-    setNotifications(initial())
-    setPackages(initial())
+    if (!navigator.onLine) return
+    const previouslyVerified = sessionValid.current
+    if (previouslyVerified) {
+      reconnectLock.current = true
+      setReconnecting(true)
+    } else {
+      setSession('loading')
+      setUser(null)
+      setLastSynced(null)
+      setBookings(initial())
+      setNotifications(initial())
+      setPackages(initial())
+    }
 
-    authApi.me()
+    const deadline = requestDeadline()
+    authApi.me(deadline.signal)
       .then(res => {
         if (!alive) return
 
+        if (!navigator.onLine) return
+        if (deadline.timedOut()) throw new Error('Session verification timed out.')
         if (!res.user.isActive) {
+          sessionValid.current = false
+          setUser(null)
+          setBookings(initial())
+          setNotifications(initial())
+          setPackages(initial())
+          setLastSynced(null)
           setSession('error')
           setMessage('This account is not active.')
           return
         }
 
         if (res.user.role !== 'USER') {
+          sessionValid.current = false
+          setUser(null)
+          setBookings(initial())
+          setNotifications(initial())
+          setPackages(initial())
+          setLastSynced(null)
           router.replace('/profile')
           return
         }
 
+        sessionValid.current = true
         setUser(res.user)
+        offlineRef.current = false
+        setIsOffline(false)
+        setBookings(initial())
+        setNotifications(initial())
+        setPackages(initial())
+        setLastSynced(null)
         setSession('ready')
 
-        ghoomiApi.getBookings()
-          .then(r => {
-            if (alive) {
-              setBookings({
-                state: 'ready',
-                items: r.bookings
-              })
-            }
-          })
-          .catch(() => {
-            if (alive) {
-              setBookings({
-                state: 'error',
-                items: []
-              })
-            }
-          })
-
-        ghoomiApi.getNotifications()
-          .then(r => {
-            if (alive) {
-              setNotifications({
-                state: 'ready',
-                items: r.notifications
-              })
-            }
-          })
-          .catch(() => {
-            if (alive) {
-              setNotifications({
-                state: 'error',
-                items: []
-              })
-            }
-          })
-
-        ghoomiApi.getPackages()
-          .then(r => {
-            if (alive) {
-              setPackages({
-                state: 'ready',
-                items: r.packages
-              })
-            }
-          })
-          .catch(() => {
-            if (alive) {
-              setPackages({
-                state: 'error',
-                items: []
-              })
-            }
-          })
       })
       .catch(e => {
         if (!alive) return
@@ -235,38 +274,226 @@ export default function Dashboard({
           e instanceof AuthApiError &&
           e.status === 401
         ) {
-          router.replace('/login')
+          sessionValid.current = false
+          setUser(null)
+          setBookings(initial())
+          setNotifications(initial())
+          setPackages(initial())
+          setLastSynced(null)
+          if (previouslyVerified) setSession('expired')
+          else router.replace('/login')
           return
         }
 
-        setSession('error')
+        if (!navigator.onLine) {
+          offlineRef.current = true
+          setIsOffline(true)
+        } else {
+          sessionValid.current = false
+          setIsOffline(false)
+          offlineRef.current = false
+          setUser(null)
+          setBookings(initial())
+          setNotifications(initial())
+          setPackages(initial())
+          setLastSynced(null)
+          setSession('error')
+        }
 
         setMessage(
-          e instanceof Error
+          deadline.timedOut() ? 'Session verification timed out. Please retry.' : e instanceof Error
             ? e.message
             : 'Unable to verify your session.'
         )
       })
+      .finally(() => {
+        deadline.finish()
+        if (alive) {
+          reconnectLock.current = false
+          setReconnecting(false)
+        }
+      })
 
     return () => {
       alive = false
+      deadline.cancel()
+      reconnectLock.current = false
     }
 
   }, [preview, retry, router])
+
+  const expireSession = useCallback(() => {
+    sessionValid.current = false
+    setSession('expired')
+    setLastSynced(null)
+    setUser(null)
+    setBookings(initial<BookingRecord>())
+    setNotifications(initial<NotificationRecord>())
+    setPackages(initial<TravelPackage>())
+    setProfileModalOpen(false)
+    setShowOnboarding(false)
+    setMenu(false)
+    setMessage('')
+    setMarking(false)
+  }, [])
+
+  const userId = user?.id
+  useEffect(() => {
+    if (preview || session !== 'ready' || !userId) {
+      setShowOnboarding(false)
+      return
+    }
+    try {
+      setShowOnboarding(localStorage.getItem(`ghoomi:onboarding:dismissed:${userId}`) !== 'true')
+    } catch {
+      setShowOnboarding(false)
+    }
+  }, [preview, session, userId])
+
+  const dismissOnboarding = () => {
+    if (!user) return
+    try {
+      localStorage.setItem(`ghoomi:onboarding:dismissed:${user.id}`, 'true')
+    } catch {
+      // Dismiss for this visit when storage is unavailable.
+    }
+    setShowOnboarding(false)
+  }
+
+  const handleProfileSave = async (details: ProfileCompletionInput) => {
+    if (offlineRef.current || reconnectLock.current || !navigator.onLine) throw new Error('Reconnect before updating your profile.')
+    if (!user || !sessionValid.current) throw new Error('Please sign in again.')
+    try {
+      const { user: current } = await authApi.me()
+      if (current.id !== user.id || current.role !== 'USER' || !current.isActive) {
+        expireSession()
+        return
+      }
+      if (offlineRef.current || reconnectLock.current || !navigator.onLine) throw new Error('Reconnect before updating your profile.')
+      const updated = await ghoomiApi.completeProfile(details)
+      if (!sessionValid.current) return
+      if (updated.id !== user.id || updated.role !== 'USER' || !updated.isActive || !isProfileComplete(updated)) {
+        throw new Error('Profile completion could not be verified.')
+      }
+      setUser(updated)
+      setProfileModalOpen(false)
+    } catch (error) {
+      if (error instanceof AuthApiError && error.status === 401) {
+        expireSession()
+        return
+      }
+      throw error
+    }
+  }
+
+  // Independent section requests and retries.
+  useEffect(() => {
+    if (preview || session !== 'ready' || !user || readOnly) return
+
+    let alive = true
+    const deadline = requestDeadline()
+    setBookings(old => old.state === 'ready' ? { ...old, refreshing: true, refreshError: undefined } : initial<BookingRecord>())
+
+    ghoomiApi.getBookings(deadline.signal)
+      .then(r => {
+        if (!alive || !sessionValid.current) return
+        if (!Array.isArray(r.bookings)) throw new Error('Invalid bookings response')
+        if (offlineRef.current) return
+        if (deadline.timedOut()) throw new Error('Request timed out')
+        setBookings({ state: 'ready', items: r.bookings })
+        setLastSynced(Date.now())
+      })
+      .catch(error => {
+        if (!alive || !sessionValid.current) return
+        if (error instanceof AuthApiError && error.status === 401) {
+          expireSession()
+          return
+        }
+        if (offlineRef.current || !navigator.onLine) return
+        const text = deadline.timedOut() ? 'Request timed out. Please retry.' : 'Unable to update bookings. Please retry.'
+        setBookings(old => old.state === 'ready' ? { ...old, refreshing: false, refreshError: text } : { state: 'error', items: [], refreshError: text })
+      }).finally(deadline.finish)
+
+    return () => { alive = false; deadline.cancel() }
+  }, [preview, session, user, bookingsRetry, expireSession, readOnly])
+
+  useEffect(() => {
+    if (preview || session !== 'ready' || !user || readOnly) return
+
+    let alive = true
+    const deadline = requestDeadline()
+    setNotifications(old => old.state === 'ready' ? { ...old, refreshing: true, refreshError: undefined } : initial<NotificationRecord>())
+
+    ghoomiApi.getNotifications(deadline.signal)
+      .then(r => {
+        if (!alive || !sessionValid.current) return
+        if (!Array.isArray(r.notifications)) throw new Error('Invalid notifications response')
+        if (offlineRef.current) return
+        if (deadline.timedOut()) throw new Error('Request timed out')
+        setNotifications({ state: 'ready', items: r.notifications })
+        setLastSynced(Date.now())
+      })
+      .catch(error => {
+        if (!alive || !sessionValid.current) return
+        if (error instanceof AuthApiError && error.status === 401) {
+          expireSession()
+          return
+        }
+        if (offlineRef.current || !navigator.onLine) return
+        const text = deadline.timedOut() ? 'Request timed out. Please retry.' : 'Unable to update notifications. Please retry.'
+        setNotifications(old => old.state === 'ready' ? { ...old, refreshing: false, refreshError: text } : { state: 'error', items: [], refreshError: text })
+      }).finally(deadline.finish)
+
+    return () => { alive = false; deadline.cancel() }
+  }, [preview, session, user, notificationsRetry, expireSession, readOnly])
+
+  useEffect(() => {
+    if (preview || session !== 'ready' || !user || readOnly) return
+
+    let alive = true
+    const deadline = requestDeadline()
+    setPackages(old => old.state === 'ready' ? { ...old, refreshing: true, refreshError: undefined } : initial<TravelPackage>())
+
+    ghoomiApi.getPackages(deadline.signal)
+      .then(r => {
+        if (!alive || !sessionValid.current) return
+        if (!Array.isArray(r.packages)) throw new Error('Invalid packages response')
+        if (offlineRef.current) return
+        if (deadline.timedOut()) throw new Error('Request timed out')
+        setPackages({ state: 'ready', items: r.packages })
+        setLastSynced(Date.now())
+      })
+      .catch(error => {
+        if (!alive || !sessionValid.current) return
+        if (error instanceof AuthApiError && error.status === 401) {
+          expireSession()
+          return
+        }
+        if (offlineRef.current || !navigator.onLine) return
+        const text = deadline.timedOut() ? 'Request timed out. Please retry.' : 'Unable to update packages. Please retry.'
+        setPackages(old => old.state === 'ready' ? { ...old, refreshing: false, refreshError: text } : { state: 'error', items: [], refreshError: text })
+      }).finally(deadline.finish)
+
+    return () => { alive = false; deadline.cancel() }
+  }, [preview, session, user, packagesRetry, expireSession, readOnly])
 
   // ==========================================
   // EXISTING LOGOUT
   // ==========================================
 
   const logout = async () => {
-    if (busy || preview) return
+    if (busy || preview || offlineRef.current || reconnectLock.current || !navigator.onLine) return
 
     setBusy(true)
     setMessage('')
 
     try {
       await signOut()
+      sessionValid.current = false
+      setProfileModalOpen(false)
+      setShowOnboarding(false)
 
+      setLastSynced(null)
       // Clear authenticated account information.
       setUser(null)
 
@@ -300,7 +527,7 @@ export default function Dashboard({
   // ==========================================
 
   const markAll = async () => {
-    if (marking || preview) return
+    if (marking || preview || !sessionValid.current || offlineRef.current || reconnectLock.current || !navigator.onLine) return
 
     setMarking(true)
     setMessage('')
@@ -312,6 +539,12 @@ export default function Dashboard({
         ghoomiApi.markNotificationRead(n._id)
       )
     )
+
+    if (!sessionValid.current) return
+    if (results.some(r => r.status === 'rejected' && r.reason instanceof AuthApiError && r.reason.status === 401)) {
+      expireSession()
+      return
+    }
 
     const ids = new Set(
       unread
@@ -379,6 +612,65 @@ export default function Dashboard({
   // ==========================================
   // AUTHENTICATION PROTECTION
   // ==========================================
+
+  if (!preview && session === 'expired') return <SessionExpiredState />
+
+  if (!preview && readOnly) {
+    const verified = session === 'ready' && sessionValid.current && !!user
+    return (
+      <div className={s.root}>
+        <main className={s.main}>
+          <OfflineState
+            lastSynced={verified ? lastSynced : null}
+            retrying={reconnecting}
+            hasCachedData={verified && [bookings, notifications, packages].some(d => d.state === 'ready')}
+            onRetry={() => {
+              if (!navigator.onLine || reconnectLock.current) return
+              setMessage('')
+              setRetry(v => v + 1)
+            }}
+          />
+          {message && <p role="alert" className={s.error}>{message}</p>}
+          {verified && (
+            <>
+              <section className={s.panel}>
+                <h2>My Bookings · Offline copy</h2>
+                {bookings.state !== 'ready' ? <p>No previously loaded booking information.</p> : bookings.items.length === 0 ? <p>No bookings in the last loaded response.</p> : (
+                  <div className={s.cards}>
+                    {bookings.items.map(b => (
+                      <article key={b._id} className={s.card}>
+                        <h3>{b.serviceName}</h3>
+                        <p>{b.destination} · {dateText(b.travelDate)}</p>
+                        <small>{b.bookingCode}</small>
+                        <p>{b.status === 'PENDING_REVIEW' ? 'Pending Confirmation' : b.status === 'CONFIRMED_BY_PROVIDER' ? 'Confirmed' : b.status === 'CANCELLED' ? 'Cancelled' : 'Unknown status'}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+              <section className={s.panel}>
+                <h2>Notifications · Offline copy</h2>
+                {notifications.state !== 'ready' ? <p>No previously loaded notifications.</p> : notifications.items.length === 0 ? <p>No notifications in the last loaded response.</p> : notifications.items.map(n => (
+                  <div key={n._id} className={s.notification}><div><strong>{n.title}</strong><p>{n.message}</p><small>{dateText(n.createdAt)}</small></div></div>
+                ))}
+              </section>
+              <section className={s.panel}>
+                <h2>Travel packages · Offline copy</h2>
+                {packages.state !== 'ready' ? <p>No previously loaded packages.</p> : packages.items.length === 0 ? <p>No packages in the last loaded response.</p> : (
+                  <div className={s.cards}>{packages.items.map(p => <article key={p._id} className={s.card}><h3>{p.title}</h3><p>{p.destination}</p><small>Previously listed estimate: {money(p.estimatedPriceInr)}</small></article>)}</div>
+                )}
+              </section>
+              <section className={s.panel}>
+                <h2>Emergency Contact</h2>
+                {user?.preferences?.emergencyContactName && user.preferences.emergencyContactPhone ? <p>{user.preferences.emergencyContactName} · {user.preferences.emergencyContactPhone}</p> : <p>No emergency contact in your loaded profile.</p>}
+              </section>
+              <p>Reconnect to manage your account or sign out securely.</p>
+            </>
+          )}
+        </main>
+      </div>
+    )
+  }
 
   if (!preview && session !== 'ready') {
     return (
@@ -480,6 +772,28 @@ export default function Dashboard({
             </p>
           )}
 
+          {!preview && (
+            <div className={s.sectionTitle}>
+              <span role="status">{[bookings, notifications, packages].some(x => x.refreshing) ? 'Refreshing dashboard…' : lastSynced ? `Last successful update: ${new Date(lastSynced).toLocaleTimeString('en-IN')}` : 'Dashboard updates'}</span>
+              <button className={s.textButton} disabled={marking || busy || [bookings, notifications, packages].some(x => x.refreshing || x.state === 'loading')} onClick={() => { setBookingsRetry(v => v + 1); setNotificationsRetry(v => v + 1); setPackagesRetry(v => v + 1) }}><RefreshCw size={16} /> Refresh dashboard</button>
+            </div>
+          )}
+          {!preview && user && showOnboarding && (
+            <FirstTimeUserState
+              name={user.name}
+              profileComplete={isProfileComplete(user)}
+              onCompleteProfile={() => setProfileModalOpen(true)}
+              onDismiss={dismissOnboarding}
+            />
+          )}
+
+          {!preview && user && !isProfileComplete(user) && (
+            <IncompleteProfileState
+              missingFields={getMissingProfileFields(user)}
+              onComplete={() => setProfileModalOpen(true)}
+            />
+          )}
+
           {/* ======================================
               WELCOME BANNER
           ====================================== */}
@@ -493,8 +807,8 @@ export default function Dashboard({
 
               <div>
                 <h1>
-                  {user
-                    ? `Welcome back, ${user.name}!`
+                  {user?.name?.trim()
+                    ? showOnboarding ? `Welcome, ${user.name}!` : `Welcome back, ${user.name}!`
                     : 'Welcome to Ghoomi'}
                 </h1>
 
@@ -672,6 +986,10 @@ export default function Dashboard({
             </section>
 
             <section id="notifications">
+              {!preview && notifications.refreshing && <p role="status">Refreshing notifications…</p>}
+              {!preview && notifications.state === 'ready' && notifications.refreshError && (
+                <div role="alert" className={s.error}>{notifications.refreshError} Showing last loaded data. <button className={s.textButton} onClick={() => setNotificationsRetry(v => v + 1)}>Retry</button></div>
+              )}
 
               <div className={s.sectionTitle}>
 
@@ -704,26 +1022,23 @@ export default function Dashboard({
 
                 ) : notifications.state === 'loading' ? (
 
-                  <Notice>
-                    Loading notifications…
-                  </Notice>
+                  <SectionSkeleton count={3} variant="list" />
 
                 ) : notifications.state === 'error' ? (
 
-                  <Notice>
-                    Notifications unavailable. Try refreshing.
-                  </Notice>
+                  <ErrorState
+                    title="Notifications unavailable"
+                    description={notifications.refreshError || "Unable to load notifications. Please retry."}
+                    onRetry={() => setNotificationsRetry(v => v + 1)}
+                  />
 
                 ) : notifications.items.length === 0 ? (
 
-                  <Notice>
-                    <Bell size={30} />
-                    <strong>You're all caught up!</strong>
-                    <p>
-                      New travel updates and notifications
-                      will appear here.
-                    </p>
-                  </Notice>
+                  <EmptyState
+                    kind="notifications"
+                    title="You're all caught up!"
+                    description="New travel updates and important notifications will appear here."
+                  />
 
                 ) : (
 
@@ -777,6 +1092,10 @@ export default function Dashboard({
           ====================================== */}
 
           <section id="bookings">
+            {!preview && bookings.refreshing && <p role="status">Refreshing bookings…</p>}
+            {!preview && bookings.state === 'ready' && bookings.refreshError && (
+              <div role="alert" className={s.error}>{bookings.refreshError} Showing last loaded data. <button className={s.textButton} onClick={() => setBookingsRetry(v => v + 1)}>Retry</button></div>
+            )}
 
             <div className={s.sectionTitle}>
 
@@ -798,30 +1117,25 @@ export default function Dashboard({
 
             ) : bookings.state === 'loading' ? (
 
-              <Notice>
-                Loading bookings…
-              </Notice>
+              <SectionSkeleton count={3} variant="card" />
 
             ) : bookings.state === 'error' ? (
 
-              <Notice>
-                Bookings unavailable. Try refreshing.
-              </Notice>
+              <ErrorState
+                title="Bookings unavailable"
+                description={bookings.refreshError || "Unable to load bookings. Please retry."}
+                onRetry={() => setBookingsRetry(v => v + 1)}
+              />
 
             ) : bookings.items.length === 0 ? (
 
-              <Notice>
-                <Ticket size={32} />
-                <strong>No bookings yet</strong>
-                <p>
-                  Your upcoming travel reservations
-                  and booking details will appear here.
-                </p>
-                <Link href="/bookings">
-                  Explore Booking Options
-                  <ArrowRight size={15} />
-                </Link>
-              </Notice>
+              <EmptyState
+                kind="bookings"
+                title="No bookings yet"
+                description="Your upcoming travel reservations and booking details will appear here."
+                actionLabel="Explore Booking Options"
+                actionHref="/bookings"
+              />
 
             ) : (
 
@@ -834,8 +1148,8 @@ export default function Dashboard({
                     key={b._id}
                   >
 
-                    <span className={s.tag}>
-                      {b.status.replace(/_/g, ' ')}
+                    <span className={`${s.tag} ${b.status === 'PENDING_REVIEW' ? s.bookingPending : b.status === 'CONFIRMED_BY_PROVIDER' ? s.bookingConfirmed : b.status === 'CANCELLED' ? s.bookingCancelled : ''}`}>
+                      {b.status === 'PENDING_REVIEW' ? 'Pending Confirmation' : b.status === 'CONFIRMED_BY_PROVIDER' ? 'Confirmed' : b.status === 'CANCELLED' ? 'Cancelled' : 'Unknown status'}
                     </span>
 
                     <h3>{b.serviceName}</h3>
@@ -848,8 +1162,10 @@ export default function Dashboard({
                       {b.bookingCode} · {b.travellerCount} traveller(s)
                     </small>
 
+                    <small>Payment: {b.paymentStatus === 'VERIFIED_PAID' ? 'Verified paid' : b.paymentStatus === 'UNPAID' ? 'Unpaid' : b.paymentStatus === 'FAILED' ? 'Failed' : 'Unknown'}</small>
+                    <p className={s.bookingStatusNote}>{b.status === 'PENDING_REVIEW' ? 'Awaiting provider confirmation.' : b.status === 'CANCELLED' ? 'This booking is cancelled. Refund status is not available.' : b.status === 'CONFIRMED_BY_PROVIDER' ? 'Confirmed by the provider.' : 'Booking status could not be identified.'}</p>
                     <Link href="/bookings">
-                      Manage booking
+                      {b.status === 'CANCELLED' ? 'View booking details' : 'Manage booking'}
                       <ArrowRight size={15} />
                     </Link>
 
@@ -868,6 +1184,10 @@ export default function Dashboard({
           ====================================== */}
 
           <section id="packages">
+            {!preview && packages.refreshing && <p role="status">Refreshing packages…</p>}
+            {!preview && packages.state === 'ready' && packages.refreshError && (
+              <div role="alert" className={s.error}>{packages.refreshError} Showing last loaded data. <button className={s.textButton} onClick={() => setPackagesRetry(v => v + 1)}>Retry</button></div>
+            )}
 
             <div className={s.sectionTitle}>
 
@@ -936,21 +1256,31 @@ export default function Dashboard({
 
             ) : packages.state === 'loading' ? (
 
-              <Notice>
-                Loading packages…
-              </Notice>
+              <SectionSkeleton count={3} variant="card" />
 
             ) : packages.state === 'error' ? (
 
-              <Notice>
-                Travel packages unavailable. Try refreshing.
-              </Notice>
+              <ErrorState
+                title="Packages unavailable"
+                description={packages.refreshError || "Unable to load packages. Please retry."}
+                onRetry={() => setPackagesRetry(v => v + 1)}
+              />
+
+            ) : packages.items.length === 0 ? (
+
+              <EmptyState
+                kind="packages"
+                title="No packages available yet"
+                description="Available travel packages will appear here when they are added."
+              />
 
             ) : shown.length === 0 ? (
 
-              <Notice>
-                No matching packages.
-              </Notice>
+              <EmptyState
+                kind="packages"
+                title="No matching packages"
+                description="Try searching for another destination or change your selected filters."
+              />
 
             ) : (
 
@@ -1182,6 +1512,16 @@ export default function Dashboard({
 
       </div>
 
+      {!preview && user && profileModalOpen && (
+        <CompleteProfileModal
+          key={user.id}
+          user={user}
+          onClose={() => setProfileModalOpen(false)}
+          onSave={handleProfileSave}
+        />
+      )}
+
     </div>
   )
+
 }

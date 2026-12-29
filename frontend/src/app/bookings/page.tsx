@@ -22,6 +22,11 @@ export default function BookingsPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const submissionLock = useRef(false)
+  const cancellationLock = useRef(false)
+  const cancelDialog = useRef<HTMLDialogElement>(null)
+  const [cancelTarget, setCancelTarget] = useState<BookingRecord | null>(null)
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState<string | null>(null)
   const [profileUser, setProfileUser] = useState<AuthUser | null>(null)
   const [user, setUser] = useState<AuthUser | null>(null)
   const [packages, setPackages] = useState<TravelPackage[]>([])
@@ -69,7 +74,14 @@ export default function BookingsPage() {
     }
   }, [])
 
+  useEffect(() => {
+    const dialog = cancelDialog.current
+    if (cancelTarget && dialog && !dialog.open) dialog.showModal()
+    return () => { if (dialog?.open) dialog.close() }
+  }, [cancelTarget])
+
   const applyPackage = (pkgId: string) => {
+    if (submissionLock.current || cancellationLock.current) return
     setSelectedPackageId(pkgId)
     const found = packages.find((p) => p._id === pkgId)
     if (found) {
@@ -110,7 +122,7 @@ export default function BookingsPage() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (submissionLock.current || profileUser || !user) return
+    if (submissionLock.current || cancellationLock.current || cancelTarget || profileUser || !user) return
     submissionLock.current = true
     setSubmitting(true)
     setError(null)
@@ -148,8 +160,8 @@ export default function BookingsPage() {
         idempotencyKey,
       })
 
-      setBookings((prev) => [res.booking, ...prev])
-      const msg = res.message || 'Booking submitted successfully!'
+      setBookings((prev) => [res.booking, ...prev.filter(b => b._id !== res.booking._id)])
+      const msg = `Booking request ${res.booking.bookingCode} submitted. Status: ${res.booking.status.replaceAll('_', ' ')}. Payment: ${res.booking.paymentStatus.replaceAll('_', ' ')}.`
       setStatus(msg)
       showToast({ type: 'success', title: 'Booking submitted', message: msg })
       setNotes('')
@@ -164,15 +176,37 @@ export default function BookingsPage() {
     }
   }
 
-  const handleCancel = async (id: string) => {
+  const closeCancel = () => {
+    if (cancellationLock.current) return
+    setCancelTarget(null)
+    setCancelError(null)
+  }
+
+  const handleCancel = async () => {
+    if (!cancelTarget || !user || cancellationLock.current || submissionLock.current) return
+    const id = cancelTarget._id
+    cancellationLock.current = true
+    setCancelling(true)
+    setCancelError(null)
     try {
+      const { user: current } = await authApi.me()
+      if (current.id !== user.id || !current.isActive || current.role !== 'USER') {
+        throw new Error('Your session has changed. Please sign in again.')
+      }
       const res = await ghoomiApi.cancelBooking(id)
-      setBookings((prev) => prev.map((b) => (b._id === id ? res.booking : b)))
-      showToast({ type: 'info', title: 'Booking cancelled', message: res.message || 'Booking cancelled successfully.' })
+      if (res.booking._id !== id || res.booking.status !== 'CANCELLED') {
+        throw new Error('Cancellation was not confirmed by the server. Please check your booking status.')
+      }
+      setBookings(prev => prev.map(b => b._id === id ? res.booking : b))
+      setCancelTarget(null)
+      showToast({ type: 'success', title: 'Booking cancelled', message: `Booking ${res.booking.bookingCode} has been cancelled.` })
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to cancel booking.'
-      setError(msg)
+      setCancelError(msg)
       showToast({ type: 'error', title: 'Cancel failed', message: msg })
+    } finally {
+      cancellationLock.current = false
+      setCancelling(false)
     }
   }
 
@@ -202,6 +236,7 @@ export default function BookingsPage() {
                   <button
                     type="button"
                     onClick={() => applyPackage(pkg._id)}
+                    disabled={submitting || cancelling || !!profileUser || !!cancelTarget}
                     className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors"
                   >
                     Select Package
@@ -240,214 +275,216 @@ export default function BookingsPage() {
         <div className="grid gap-6 lg:grid-cols-5">
           <section className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-3">
             <h2 className="mb-4 font-display text-lg font-bold text-foreground">New Booking Request</h2>
-            <form noValidate onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block sm:col-span-2">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Service / Package Name</span>
-                  <input
-                    type="text"
-                    required
-                    value={serviceName}
-                    onChange={(e) => {
-                      setServiceName(e.target.value)
-                      setError(null)
-                      setStatus(null)
-                    }}
-                    placeholder="e.g. Kashmir Alpine Escape or Hotel Reservation"
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Service Category</span>
-                  <select
-                    value={serviceCategory}
-                    onChange={(e) => setServiceCategory(e.target.value as typeof serviceCategory)}
-                    className="recovery-input text-sm"
-                  >
-                    <option value="holiday">Holiday Package</option>
-                    <option value="hotel">Hotel / Stay</option>
-                    <option value="transport">Transport</option>
-                    <option value="tour">Guided Tour</option>
-                    <option value="restaurant">Restaurant</option>
-                  </select>
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Travel Date</span>
-                  <input
-                    type="date"
-                    required
-                    value={travelDate}
-                    onChange={(e) => setTravelDate(e.target.value)}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Pickup / Origin City</span>
-                  <input
-                    type="text"
-                    value={pickupLocation}
-                    onChange={(e) => setPickupLocation(e.target.value)}
-                    placeholder="e.g. New Delhi"
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Destination</span>
-                  <input
-                    type="text"
-                    required
-                    value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
-                    placeholder="e.g. Srinagar & Gulmarg"
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Name</span>
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Email</span>
-                  <input
-                    type="email"
-                    required
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Mobile</span>
-                  <input
-                    type="tel"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Travellers Count</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    required
-                    value={travellerCount}
-                    onChange={(e) => setTravellerCount(Math.max(1, Number(e.target.value) || 1))}
-                    className="recovery-input text-sm"
-                  />
-                </label>
-              </div>
-
-              <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">Passenger Details (optional)</span>
-                  <button type="button" onClick={addPassengerRow} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                    <Plus aria-hidden="true" className="size-3.5" /> Add passenger
-                  </button>
-                </div>
-                {passengers.map((p, idx) => (
-                  <div key={idx} className="grid gap-2 sm:grid-cols-12">
+            <form noValidate onSubmit={handleSubmit} aria-busy={submitting} className="space-y-4">
+              <fieldset disabled={submitting || cancelling || !!profileUser || !!cancelTarget} className="min-w-0 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Service / Package Name</span>
                     <input
                       type="text"
-                      placeholder="Passenger name"
-                      value={p.name}
-                      onChange={(e) =>
-                        setPassengers((prev) => prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)))
-                      }
-                      className="recovery-input text-xs sm:col-span-6"
+                      required
+                      value={serviceName}
+                      onChange={(e) => {
+                        setServiceName(e.target.value)
+                        setError(null)
+                        setStatus(null)
+                      }}
+                      placeholder="e.g. Kashmir Alpine Escape or Hotel Reservation"
+                      className="recovery-input text-sm"
                     />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Service Category</span>
+                    <select
+                      value={serviceCategory}
+                      onChange={(e) => setServiceCategory(e.target.value as typeof serviceCategory)}
+                      className="recovery-input text-sm"
+                    >
+                      <option value="holiday">Holiday Package</option>
+                      <option value="hotel">Hotel / Stay</option>
+                      <option value="transport">Transport</option>
+                      <option value="tour">Guided Tour</option>
+                      <option value="restaurant">Restaurant</option>
+                    </select>
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Travel Date</span>
+                    <input
+                      type="date"
+                      required
+                      value={travelDate}
+                      onChange={(e) => setTravelDate(e.target.value)}
+                      className="recovery-input text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Pickup / Origin City</span>
+                    <input
+                      type="text"
+                      value={pickupLocation}
+                      onChange={(e) => setPickupLocation(e.target.value)}
+                      placeholder="e.g. New Delhi"
+                      className="recovery-input text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Destination</span>
+                    <input
+                      type="text"
+                      required
+                      value={destination}
+                      onChange={(e) => setDestination(e.target.value)}
+                      placeholder="e.g. Srinagar & Gulmarg"
+                      className="recovery-input text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Name</span>
+                    <input
+                      type="text"
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="recovery-input text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Email</span>
+                    <input
+                      type="email"
+                      required
+                      value={customerEmail}
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      className="recovery-input text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Customer Mobile</span>
+                    <input
+                      type="tel"
+                      required
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      className="recovery-input text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-foreground">Travellers Count</span>
                     <input
                       type="number"
-                      min={0}
-                      max={120}
-                      placeholder="Age"
-                      value={p.age ?? ''}
-                      onChange={(e) =>
-                        setPassengers((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, age: e.target.value === '' ? undefined : Number(e.target.value) } : row))
-                        )
-                      }
-                      className="recovery-input text-xs sm:col-span-2"
+                      min={1}
+                      max={30}
+                      required
+                      value={travellerCount}
+                      onChange={(e) => setTravellerCount(Math.max(1, Number(e.target.value) || 1))}
+                      className="recovery-input text-sm"
                     />
-                    <select
-                      value={p.category}
-                      onChange={(e) =>
-                        setPassengers((prev) =>
-                          prev.map((row, i) =>
-                            i === idx ? { ...row, category: e.target.value as PassengerInput['category'] } : row
-                          )
-                        )
-                      }
-                      className="recovery-input text-xs sm:col-span-3"
-                    >
-                      <option value="ADULT">Adult</option>
-                      <option value="CHILD">Child</option>
-                      <option value="INFANT">Infant</option>
-                      <option value="SENIOR">Senior</option>
-                    </select>
-                    {passengers.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label="Remove passenger"
-                        onClick={() => removePassengerRow(idx)}
-                        className="flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-destructive sm:col-span-1"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    )}
+                  </label>
+                </div>
+
+                <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">Passenger Details (optional)</span>
+                    <button type="button" onClick={addPassengerRow} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+                      <Plus aria-hidden="true" className="size-3.5" /> Add passenger
+                    </button>
                   </div>
-                ))}
-              </div>
+                  {passengers.map((p, idx) => (
+                    <div key={idx} className="grid gap-2 sm:grid-cols-12">
+                      <input
+                        type="text"
+                        placeholder="Passenger name"
+                        value={p.name}
+                        onChange={(e) =>
+                          setPassengers((prev) => prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)))
+                        }
+                        className="recovery-input text-xs sm:col-span-6"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={120}
+                        placeholder="Age"
+                        value={p.age ?? ''}
+                        onChange={(e) =>
+                          setPassengers((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, age: e.target.value === '' ? undefined : Number(e.target.value) } : row))
+                          )
+                        }
+                        className="recovery-input text-xs sm:col-span-2"
+                      />
+                      <select
+                        value={p.category}
+                        onChange={(e) =>
+                          setPassengers((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, category: e.target.value as PassengerInput['category'] } : row
+                            )
+                          )
+                        }
+                        className="recovery-input text-xs sm:col-span-3"
+                      >
+                        <option value="ADULT">Adult</option>
+                        <option value="CHILD">Child</option>
+                        <option value="INFANT">Infant</option>
+                        <option value="SENIOR">Senior</option>
+                      </select>
+                      {passengers.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label="Remove passenger"
+                          onClick={() => removePassengerRow(idx)}
+                          className="flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-destructive sm:col-span-1"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
 
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-foreground">Trip Notes</span>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional hotel preferences, dietary notes, or special requests"
-                  className="recovery-input text-sm"
-                />
-              </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Trip Notes</span>
+                  <textarea
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Optional hotel preferences, dietary notes, or special requests"
+                    className="recovery-input text-sm"
+                  />
+                </label>
 
-              {error && (
-                <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.06] px-3 py-2.5 text-xs font-medium text-destructive">
-                  <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-                  {error}
-                </p>
-              )}
+                {error && (
+                  <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.06] px-3 py-2.5 text-xs font-medium text-destructive">
+                    <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+                    {error}
+                  </p>
+                )}
 
-              {status && (
-                <p role="status" className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800">
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-                  {status}
-                </p>
-              )}
+                {status && (
+                  <p role="status" className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800">
+                    <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+                    {status}
+                  </p>
+                )}
 
-              <button
-                type="submit"
-                disabled={submitting || !!profileUser}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_rgb(37_99_235/0.55)] transition hover:bg-primary/90 disabled:opacity-60"
-              >
-                {submitting && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
-                {submitting ? 'Submitting booking...' : 'Submit Booking Request'}
-              </button>
+                <button
+                  type="submit"
+                  disabled={submitting || !!profileUser}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_rgb(37_99_235/0.55)] transition hover:bg-primary/90 disabled:opacity-60"
+                >
+                  {submitting && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+                  {submitting ? 'Submitting booking...' : 'Submit Booking Request'}
+                </button>
+              </fieldset>
             </form>
           </section>
 
@@ -461,8 +498,8 @@ export default function BookingsPage() {
                   <li key={b._id} className="rounded-xl border border-border bg-muted/30 p-4 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono font-bold text-primary">{b.bookingCode}</span>
-                      <span className="rounded-full bg-card px-2.5 py-0.5 text-[11px] font-semibold text-foreground border border-border">
-                        {b.status.replaceAll('_', ' ')}
+                      <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${b.status === 'PENDING_REVIEW' ? 'border-amber-200 bg-amber-50 text-amber-800' : b.status === 'CONFIRMED_BY_PROVIDER' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : b.status === 'CANCELLED' ? 'border-red-200 bg-red-50 text-red-800' : 'border-border bg-card text-foreground'}`}>
+                        {b.status === 'PENDING_REVIEW' ? 'Pending Confirmation' : b.status === 'CONFIRMED_BY_PROVIDER' ? 'Confirmed' : b.status === 'CANCELLED' ? 'Cancelled' : 'Unknown status'}
                       </span>
                     </div>
                     <p className="mt-2 text-sm font-bold text-foreground">{b.serviceName}</p>
@@ -472,12 +509,14 @@ export default function BookingsPage() {
                     </p>
                     <p className="mt-1 flex items-center gap-1 text-muted-foreground">
                       <Calendar aria-hidden="true" className="size-3.5" />
-                      {new Date(b.travelDate).toLocaleDateString()} · {b.travellerCount} traveller(s) · Payment: {b.paymentStatus}
+                      {new Date(b.travelDate).toLocaleDateString()} · {b.travellerCount} traveller(s) · Payment: {b.paymentStatus === 'VERIFIED_PAID' ? 'Verified paid' : b.paymentStatus === 'UNPAID' ? 'Unpaid' : b.paymentStatus === 'FAILED' ? 'Failed' : 'Unknown'}
                     </p>
-                    {b.status !== 'CANCELLED' && (
+                    <p className="mt-2 text-xs text-muted-foreground">{b.status === 'PENDING_REVIEW' ? 'Awaiting provider confirmation.' : b.status === 'CANCELLED' ? 'This booking is cancelled. Refund status is not available.' : b.status === 'CONFIRMED_BY_PROVIDER' ? 'Confirmed by the provider.' : 'Booking status could not be identified.'}</p>
+                    {(b.status === 'PENDING_REVIEW' || b.status === 'CONFIRMED_BY_PROVIDER') && (
                       <button
                         type="button"
-                        onClick={() => handleCancel(b._id)}
+                        disabled={submitting || cancelling || !!profileUser || !!cancelTarget}
+                        onClick={() => { setCancelError(null); setCancelTarget(b) }}
                         className="mt-3 text-xs font-semibold text-destructive hover:underline"
                       >
                         Cancel request
@@ -489,6 +528,23 @@ export default function BookingsPage() {
             )}
           </section>
         </div>
+      )}
+      {cancelTarget && (
+        <dialog ref={cancelDialog} aria-labelledby="cancel-booking-title" aria-describedby="cancel-booking-description"
+          onCancel={e => { e.preventDefault(); closeCancel() }}
+          className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-[24px] border border-border bg-card p-6 text-foreground shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm">
+          <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive"><CircleAlert size={24} aria-hidden="true" /></div>
+          <h2 id="cancel-booking-title" className="font-display text-xl font-bold">Cancel booking request?</h2>
+          <p id="cancel-booking-description" className="mt-2 text-sm text-muted-foreground">Please confirm that you want to cancel {cancelTarget.serviceName} ({cancelTarget.bookingCode}). Cancellation does not confirm a refund.</p>
+          {cancelError && <p role="alert" className="mt-4 rounded-lg bg-destructive/5 p-3 text-sm text-destructive">{cancelError}</p>}
+          <div className="mt-6 flex flex-wrap justify-end gap-3" aria-busy={cancelling}>
+            <button type="button" autoFocus disabled={cancelling} onClick={closeCancel} className="rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-50">Keep booking</button>
+            <button type="button" disabled={cancelling} onClick={() => void handleCancel()} className="inline-flex items-center gap-2 rounded-full bg-destructive px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+              {cancelling && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+              {cancelling ? 'Cancelling...' : 'Confirm cancellation'}
+            </button>
+          </div>
+        </dialog>
       )}
       {profileUser && (
         <CompleteProfileModal

@@ -49,7 +49,8 @@
   padding: 0 24px;
 }
 
-.brand, .controls {
+.brand,
+.controls {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -112,7 +113,8 @@
   font: inherit;
 }
 
-.globalSearch button, .textButton {
+.globalSearch button,
+.textButton {
   color: var(--blue);
   font-size: 13px;
   background: none;
@@ -205,7 +207,8 @@
   color: var(--muted);
 }
 
-.dropdown a, .dropdown button {
+.dropdown a,
+.dropdown button {
   padding: 8px;
   text-align: left;
   border: 0;
@@ -216,7 +219,8 @@
   align-items: center;
 }
 
-.dropdown a:hover, .dropdown button:hover {
+.dropdown a:hover,
+.dropdown button:hover {
   background: #f1f5f9;
 }
 
@@ -264,13 +268,15 @@
   display: grid;
 }
 
-.navItem, .activeNav {
+.navItem,
+.activeNav {
   display: flex;
   align-items: center;
   border-radius: 7px;
 }
 
-.navItem svg, .activeNav svg {
+.navItem svg,
+.activeNav svg {
   flex-shrink: 0;
 }
 
@@ -316,7 +322,8 @@
   text-align: left;
 }
 
-.mobileClose, .scrim {
+.mobileClose,
+.scrim {
   display: none;
 }
 
@@ -326,12 +333,15 @@
   display: grid;
 }
 
-.main section, .main article {
+.main section,
+.main article {
   scroll-margin-top: 88px;
   min-width: 0;
 }
 
-.main h1, .main h2, .main h3 {
+.main h1,
+.main h2,
+.main h3 {
   margin: 0;
   font-family: var(--font-display, inherit);
   line-height: 1.2;
@@ -363,7 +373,9 @@
   margin-top: 6px;
 }
 
-.root .primary, .root .secondary, .primary {
+.root .primary,
+.root .secondary,
+.primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -406,7 +418,8 @@
   flex: 1;
 }
 
-.planForm input, .planForm select {
+.planForm input,
+.planForm select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -436,7 +449,8 @@
   color: #2563eb;
 }
 
-.quick a:nth-child(3n) svg, .quick a:nth-child(4n) svg {
+.quick a:nth-child(3n) svg,
+.quick a:nth-child(4n) svg {
   color: #0f766e;
 }
 
@@ -455,13 +469,19 @@
   margin-top: 4px;
 }
 
-.root .sectionTitle a, .root .card a, .root .notice a, .root .textButton {
+.root .sectionTitle a,
+.root .card a,
+.root .notice a,
+.root .textButton {
   color: #2563eb;
   font-weight: 600;
   font-size: 13px;
 }
 
-.panel, .notice, .card, .services article {
+.panel,
+.notice,
+.card,
+.services article {
   background: white;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -472,7 +492,8 @@
   color: #64748b;
 }
 
-.notice a, .card a {
+.notice a,
+.card a {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -488,7 +509,8 @@
   font-size: 13px;
 }
 
-.notification small, .card small {
+.notification small,
+.card small {
   color: var(--muted);
   font-size: 12px;
 }
@@ -547,13 +569,15 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.services article, .bottom .panel {
+.services article,
+.bottom .panel {
   display: grid;
   gap: 10px;
   align-content: start;
 }
 
-.services article>svg, .bottom .panel>svg {
+.services article>svg,
+.bottom .panel>svg {
   color: #0f766e;
 }
 
@@ -589,7 +613,8 @@
   margin-right: auto;
 }
 
-.preview, .error {
+.preview,
+.error {
   padding: 10px 14px;
   border-radius: 8px;
   background: #fff3d9;
@@ -629,13 +654,16 @@
 }
 
 @keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (min-width: 901px) {
-  .mobileClose, .scrim, .scrimOpen {
+
+  .mobileClose,
+  .scrim,
+  .scrimOpen {
     display: none;
   }
 }
@@ -655,7 +683,10 @@
 }
 
 @media (max-width: 900px) {
-  .layout, .layoutOpen, .layoutClosed {
+
+  .layout,
+  .layoutOpen,
+  .layoutClosed {
     display: block;
   }
 
@@ -736,7 +767,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar, .layout, .mobileMenu {
+
+  .sidebar,
+  .layout,
+  .mobileMenu {
     transition: none;
   }
 
@@ -745,7 +779,14 @@
   }
 }
 
-.main>*, .heroTop>*, .split>*, .bottom>*, .quick>*, .cards>*, .services>*, .planForm>* {
+.main>*,
+.heroTop>*,
+.split>*,
+.bottom>*,
+.quick>*,
+.cards>*,
+.services>*,
+.planForm>* {
   min-width: 0;
 }
 
@@ -805,7 +846,9 @@
   border-color: #2563eb;
 }
 
-.currency, .iconButton, .profile summary {
+.currency,
+.iconButton,
+.profile summary {
   background: rgba(255, 255, 255, 0.45);
   border-color: rgba(8, 43, 76, 0.10);
 }
@@ -837,7 +880,9 @@
   border-color: rgba(8, 43, 76, 0.12);
 }
 
-.panel, .card, .services article {
+.panel,
+.card,
+.services article {
   border: 1px solid rgba(8, 43, 76, 0.12);
   box-shadow: 0 2px 10px rgba(8, 43, 76, 0.03);
 }
@@ -882,7 +927,9 @@
   background: rgba(255, 255, 255, 0.75);
 }
 
-.panel, .card, .services article {
+.panel,
+.card,
+.services article {
   background: rgba(255, 255, 255, 0.80);
 }
 
@@ -906,7 +953,9 @@
   transition: transform 200ms ease;
 }
 
-.quick a:nth-child(3) svg, .quick a:nth-child(4) svg, .quick a:nth-child(6) svg {
+.quick a:nth-child(3) svg,
+.quick a:nth-child(4) svg,
+.quick a:nth-child(6) svg {
   color: #0f766e;
   background: rgba(15, 118, 110, 0.07);
 }
@@ -927,11 +976,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .quick a, .quick a svg {
+
+  .quick a,
+  .quick a svg {
     transition: none;
   }
 
-  .quick a:hover, .quick a:hover svg {
+  .quick a:hover,
+  .quick a:hover svg {
     transform: none;
   }
 }
@@ -991,7 +1043,8 @@
   color: #334155;
 }
 
-.planForm input, .planForm select {
+.planForm input,
+.planForm select {
   margin-top: 3px;
   color: #172033;
   background: transparent;
@@ -1014,7 +1067,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .heroTop .primary, .planForm label, .planForm .primary {
+
+  .heroTop .primary,
+  .planForm label,
+  .planForm .primary {
     transition: none;
   }
 
@@ -1106,7 +1162,9 @@
   text-rendering: optimizeLegibility;
 }
 
-.main h1, .main h2, .main h3 {
+.main h1,
+.main h2,
+.main h3 {
   letter-spacing: -0.35px;
   color: #172033;
 }
@@ -1162,7 +1220,8 @@
   color: #ffffff;
 }
 
-.navItem, .activeNav {
+.navItem,
+.activeNav {
   font-size: 14px;
   font-weight: 500;
   line-height: 1.5;
@@ -1245,7 +1304,8 @@
   font-size: 12px;
 }
 
-.root .primary, .root .secondary {
+.root .primary,
+.root .secondary {
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.1px;
@@ -1262,7 +1322,8 @@
   line-height: 1.4;
 }
 
-.planForm input, .planForm select {
+.planForm input,
+.planForm select {
   font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
@@ -1301,7 +1362,8 @@
     font-size: 12px;
   }
 
-  .root .primary, .root .secondary {
+  .root .primary,
+  .root .secondary {
     font-size: 13px;
   }
 }
@@ -1311,7 +1373,8 @@
   gap: 24px;
 }
 
-.main>section, .main>div {
+.main>section,
+.main>div {
   min-width: 0;
 }
 
@@ -1463,7 +1526,8 @@
   gap: 3px;
 }
 
-.navItem, .activeNav {
+.navItem,
+.activeNav {
   padding: 10px 12px;
   gap: 10px;
 }
@@ -1516,7 +1580,10 @@
     padding: 10px;
   }
 
-  .panel, .card, .services article, .bottom .panel {
+  .panel,
+  .card,
+  .services article,
+  .bottom .panel {
     padding: 16px;
   }
 
@@ -1586,7 +1653,14 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.main>*, .heroTop>*, .quick>*, .split>*, .cards>*, .services>*, .bottom>*, .planForm>* {
+.main>*,
+.heroTop>*,
+.quick>*,
+.split>*,
+.cards>*,
+.services>*,
+.bottom>*,
+.planForm>* {
   min-width: 0;
 }
 
@@ -1596,7 +1670,8 @@
   min-width: 0;
 }
 
-.brand, .controls {
+.brand,
+.controls {
   flex-shrink: 0;
 }
 
@@ -1609,7 +1684,12 @@
   min-width: 0;
 }
 
-.quick a span, .card, .notice, .notification, .navItem span, .activeNav span {
+.quick a span,
+.card,
+.notice,
+.notification,
+.navItem span,
+.activeNav span {
   overflow-wrap: anywhere;
 }
 
@@ -1678,7 +1758,8 @@
     gap: 14px;
   }
 
-  .brand, .controls {
+  .brand,
+  .controls {
     gap: 8px;
   }
 
@@ -1725,7 +1806,10 @@
 }
 
 @media (min-width: 601px) and (max-width: 900px) {
-  .layout, .layoutOpen, .layoutClosed {
+
+  .layout,
+  .layoutOpen,
+  .layoutClosed {
     display: block;
   }
 
@@ -1735,11 +1819,13 @@
     gap: 10px;
   }
 
-  .brand, .controls {
+  .brand,
+  .controls {
     gap: 8px;
   }
 
-  .profileName, .currency {
+  .profileName,
+  .currency {
     display: none;
   }
 
@@ -1782,12 +1868,14 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .split, .bottom {
+  .split,
+  .bottom {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
   }
 
-  .cards, .services {
+  .cards,
+  .services {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1819,7 +1907,8 @@
     height: 36px;
   }
 
-  .profileName, .currency {
+  .profileName,
+  .currency {
     display: none;
   }
 
@@ -1900,7 +1989,10 @@
     min-height: 96px;
   }
 
-  .split, .cards, .services, .bottom {
+  .split,
+  .cards,
+  .services,
+  .bottom {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
@@ -1928,7 +2020,8 @@
     flex-basis: 100%;
   }
 
-  .main section, .main article {
+  .main section,
+  .main article {
     scroll-margin-top: 145px;
   }
 }
@@ -1974,19 +2067,503 @@
     font-size: 12px;
   }
 
-  .panel, .card, .services article {
+  .panel,
+  .card,
+  .services article {
     padding: 14px;
   }
 }
 
 @media (hover: none) {
-  .quick a:hover, .quick a:hover svg, .heroTop .primary:hover {
+
+  .quick a:hover,
+  .quick a:hover svg,
+  .heroTop .primary:hover {
     transform: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar, .layout, .quick a, .quick a svg, .mobileMenu {
+
+  .sidebar,
+  .layout,
+  .quick a,
+  .quick a svg,
+  .mobileMenu {
     transition: none;
   }
+}
+
+/* ==================================================
+   GHOOMI DASHBOARD — REUSABLE UI STATES
+   Loading, Empty, Error and Partial Loading
+   ================================================== */
+
+/* Shared State Panel */
+
+.statePanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  width: 100%;
+  padding: 32px 24px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e5eaf0;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+.stateIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  margin-bottom: 20px;
+  border-radius: 50%;
+  background: #eef4ff;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.stateTitle {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #172b4d;
+}
+
+.stateDescription {
+  max-width: 420px;
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #64748b;
+}
+
+
+/* Primary Action Button */
+
+.statePrimaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 11px 20px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #2563eb;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.statePrimaryButton:hover:not(:disabled) {
+  background: #1d4ed8;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.15);
+}
+
+.statePrimaryButton:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.statePrimaryButton:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+
+/* Error State */
+
+.stateErrorIcon {
+  background: #fff1f2;
+  color: #dc2626;
+}
+
+
+/* Dashboard Skeleton Layout */
+
+.stateDashboardSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+
+.stateSkeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.stateSkeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+
+/* Skeleton Containers */
+
+.stateSkeletonHero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  min-height: 170px;
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e5eaf0;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+.stateSkeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e5eaf0;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+
+
+/* Skeleton Placeholders */
+
+.stateSkeletonImage,
+.stateSkeletonTitle,
+.stateSkeletonLine,
+.stateSkeletonShort {
+  position: relative;
+  overflow: hidden;
+  background: #e8edf3;
+  border-radius: 6px;
+}
+
+.stateSkeletonImage {
+  width: 100%;
+  height: 145px;
+  border-radius: 10px;
+}
+
+.stateSkeletonTitle {
+  width: 65%;
+  height: 20px;
+}
+
+.stateSkeletonLine {
+  width: 100%;
+  height: 13px;
+}
+
+.stateSkeletonShort {
+  width: 42%;
+  height: 13px;
+}
+
+
+/* Skeleton Shimmer Animation */
+
+.stateSkeletonImage::after,
+.stateSkeletonTitle::after,
+.stateSkeletonLine::after,
+.stateSkeletonShort::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.65) 50%,
+      transparent 100%);
+  transform: translateX(-100%);
+  animation: ghoomiStateShimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes ghoomiStateShimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+
+/* Refreshing State */
+
+.stateRefreshIndicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+
+/* Spinner Animation */
+
+.stateSpin {
+  flex-shrink: 0;
+  animation: ghoomiStateSpin 1s linear infinite;
+}
+
+@keyframes ghoomiStateSpin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* Tablet Responsiveness */
+
+@media (max-width: 1024px) {
+  .stateSkeletonGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .statePanel {
+    padding: 28px 20px;
+  }
+}
+
+
+/* Mobile Responsiveness */
+
+@media (max-width: 640px) {
+  .stateSkeletonGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stateDashboardSkeleton {
+    gap: 16px;
+  }
+
+  .statePanel {
+    min-height: 240px;
+    padding: 24px 16px;
+    border-radius: 12px;
+  }
+
+  .stateIcon {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 16px;
+  }
+
+  .stateTitle {
+    font-size: 17px;
+  }
+
+  .stateDescription {
+    font-size: 13px;
+  }
+
+  .stateSkeletonHero {
+    min-height: 140px;
+    padding: 20px;
+  }
+
+  .stateSkeletonImage {
+    height: 130px;
+  }
+
+  .statePrimaryButton {
+    max-width: 100%;
+  }
+}
+
+
+/* Accessibility — Reduced Motion */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .stateSkeletonImage::after,
+  .stateSkeletonTitle::after,
+  .stateSkeletonLine::after,
+  .stateSkeletonShort::after,
+  .stateSpin {
+    animation: none;
+  }
+
+  .statePrimaryButton {
+    transition: none;
+  }
+}
+
+/* ==================================================
+   END — GHOOMI DASHBOARD UI STATES
+   ================================================== */
+/* ==========================================
+   PHASE C — AUTHENTICATION & USER STATES
+   ========================================== */
+
+.authStateCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  padding: 36px 28px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(8, 43, 76, 0.06);
+  box-sizing: border-box;
+}
+
+.authStateCard p {
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.authStateCard .stateIcon {
+  margin-bottom: 0;
+}
+
+.gate .authStateCard .statePrimaryButton,
+.root .statePrimaryButton {
+  color: #ffffff;
+}
+
+.profileStateBanner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 14px;
+}
+
+.profileStateIcon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.profileStateContent {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profileStateContent small {
+  display: block;
+  margin-top: 5px;
+  color: #92400e;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.onboardingPanel {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+}
+
+.onboardingHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.onboardingHeader h2 {
+  margin-bottom: 4px;
+}
+
+.onboardingActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .profileStateBanner {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .profileStateBanner .statePrimaryButton {
+    width: 100%;
+  }
+
+  .onboardingPanel {
+    padding: 16px;
+  }
+
+  .onboardingHeader {
+    flex-wrap: wrap;
+  }
+
+  .onboardingActions>* {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .authStateCard {
+    padding: 28px 20px;
+  }
+}
+
+/* Booking lifecycle states */
+.tag.bookingPending {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.tag.bookingConfirmed {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.tag.bookingCancelled {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.main .bookingStatusNote {
+  font-size: 12px;
+  color: #64748b;
 }

@@ -199,9 +199,17 @@ export const ghoomiApi = {
     return user
   },
 
-  getPackages: () => apiRequest<ApiSuccess & { packages: TravelPackage[] }>('/packages', { method: 'GET' }),
+  getPackages: (signal?: AbortSignal) =>
+    apiRequest<ApiSuccess & { packages: TravelPackage[] }>(
+      '/packages',
+      { method: 'GET', signal }
+    ),
 
-  getBookings: () => apiRequest<ApiSuccess & { bookings: BookingRecord[] }>('/bookings', { method: 'GET' }),
+  getBookings: (signal?: AbortSignal) =>
+    apiRequest<ApiSuccess & { bookings: BookingRecord[] }>(
+      '/bookings',
+      { method: 'GET', signal }
+    ),
   createBooking: (input: CreateBookingInput) =>
     apiRequest<ApiSuccess & { booking: BookingRecord }>('/bookings', { method: 'POST', payload: input }),
   cancelBooking: (id: string) =>
@@ -214,8 +222,11 @@ export const ghoomiApi = {
   createReview: (input: CreateReviewInput) =>
     apiRequest<ApiSuccess & { review: ReviewRecord }>('/reviews', { method: 'POST', payload: input }),
 
-  getNotifications: () =>
-    apiRequest<ApiSuccess & { notifications: NotificationRecord[] }>('/notifications', { method: 'GET' }),
+  getNotifications: (signal?: AbortSignal) =>
+    apiRequest<ApiSuccess & { notifications: NotificationRecord[] }>(
+      '/notifications',
+      { method: 'GET', signal }
+    ),
   markNotificationRead: (id: string) =>
     apiRequest<ApiSuccess>(`/notifications/${id}/read`, { method: 'PATCH', payload: {} }),
 }
