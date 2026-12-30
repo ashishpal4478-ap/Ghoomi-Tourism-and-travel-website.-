@@ -38,6 +38,18 @@ async function updateProfile(req, res, next) {
       user.name = body.name
     }
 
+    if (body.username !== undefined && body.username !== user.username) {
+      const usernameTaken = await User.findOne({ username: body.username, _id: { $ne: user._id } })
+        .collation({ locale: 'en', strength: 2 })
+        .select('_id')
+      if (usernameTaken) {
+        return sendError(res, 409, 'This username is already taken. Please choose another.', {
+          code: 'USERNAME_TAKEN',
+        })
+      }
+      user.username = body.username
+    }
+
     if (body.email !== undefined && body.email !== user.email) {
       return sendError(
         res,
@@ -84,6 +96,14 @@ async function updateProfile(req, res, next) {
     })
   } catch (err) {
     if (err && err.code === 11000) {
+      const isUsernameDup = Boolean(
+        err.keyPattern?.username || String(err.message || '').includes('uniq_user_username')
+      )
+      if (isUsernameDup) {
+        return sendError(res, 409, 'This username is already taken. Please choose another.', {
+          code: 'USERNAME_TAKEN',
+        })
+      }
       return sendError(res, 409, 'Email or mobile number is already registered to another account.')
     }
     return next(err)

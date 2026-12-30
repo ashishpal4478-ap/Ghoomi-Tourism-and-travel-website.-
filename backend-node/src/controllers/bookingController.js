@@ -55,7 +55,42 @@ async function getBookingById(req, res, next) {
   }
 }
 
+function matchesIdempotentBooking(existing, input) {
+  if (!existing) return false
+  const existingPkgId = existing.packageId ? String(existing.packageId) : null
+  const inputPkgId = input.packageId ? String(input.packageId) : null
+  const existingDateMs = existing.travelDate ? new Date(existing.travelDate).getTime() : NaN
+  const inputDateMs = input.travelDate ? input.travelDate.getTime() : NaN
+
+  return (
+    existing.serviceName === input.serviceName &&
+    existing.serviceCategory === input.serviceCategory &&
+    existingPkgId === inputPkgId &&
+    existing.destination === input.destination &&
+    existingDateMs === inputDateMs &&
+    existing.travellerCount === input.travellerCount
+  )
+}
+
+function sendIdempotentBookingResponse(res, existingByKey, input) {
+  if (!matchesIdempotentBooking(existingByKey, input)) {
+    return sendError(
+      res,
+      409,
+      'This idempotency key was already used for a different booking request.',
+      { code: 'IDEMPOTENCY_KEY_MISMATCH' }
+    )
+  }
+
+  return sendSuccess(res, 200, {
+    idempotentReplay: true,
+    message: 'Existing booking returned.',
+    booking: existingByKey,
+  })
+}
+
 async function createBooking(req, res, next) {
+  let idempotencyInput = null
   try {
     const body = req.validatedBody
     const serviceName = body.serviceName
@@ -84,6 +119,15 @@ async function createBooking(req, res, next) {
       return sendError(res, pkgCheck.status, pkgCheck.message)
     }
 
+    idempotencyInput = {
+      serviceName,
+      serviceCategory,
+      packageId: pkgCheck.packageId,
+      destination,
+      travelDate,
+      travellerCount,
+    }
+
     const pkgUnitMinor = pkgCheck.packageDoc
       ? Number.isInteger(pkgCheck.packageDoc.estimatedPriceMinor) && pkgCheck.packageDoc.estimatedPriceMinor >= 0
         ? pkgCheck.packageDoc.estimatedPriceMinor
@@ -105,9 +149,7 @@ async function createBooking(req, res, next) {
     if (idempotencyKey) {
       const existingByKey = await Booking.findOne({ user: req.user._id, idempotencyKey }).lean()
       if (existingByKey) {
-        return sendError(res, 409, 'Duplicate booking submission blocked. Your existing booking is preserved.', {
-          booking: existingByKey,
-        })
+        return sendIdempotentBookingResponse(res, existingByKey, idempotencyInput)
       }
     }
 
@@ -165,6 +207,15 @@ async function createBooking(req, res, next) {
     })
   } catch (err) {
     if (err && err.code === 11000) {
+      if (req.validatedBody?.idempotencyKey && idempotencyInput) {
+        const existingConcurrent = await Booking.findOne({
+          user: req.user._id,
+          idempotencyKey: req.validatedBody.idempotencyKey,
+        }).lean()
+        if (existingConcurrent) {
+          return sendIdempotentBookingResponse(res, existingConcurrent, idempotencyInput)
+        }
+      }
       return sendError(res, 409, 'Duplicate booking submission blocked.')
     }
     return next(err)

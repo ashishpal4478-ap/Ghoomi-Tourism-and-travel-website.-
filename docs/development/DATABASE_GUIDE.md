@@ -1,6 +1,6 @@
 # GHOOMI — Database Guide (MongoDB `ghoomi_db`)
 
-**Active Database:** MongoDB (`ghoomi_db`) via Mongoose `9.13.3+` (`autoIndex: false`, `maxPoolSize: 20`, `minPoolSize: 2`, `socketTimeoutMS: 30000`; safe index sync & `disconnectFromDatabase()` in `backend-node/src/config/db.js`).  
+**Active Database:** MongoDB (`ghoomi_db`) via Mongoose `9.13.3+` (`autoIndex: false`, `autoCreate: false`, `maxPoolSize: 20`, `minPoolSize: 2`, `socketTimeoutMS: 30000`; safe index sync & `disconnectFromDatabase()` in `backend-node/src/config/db.js`).
 **Connection Safety:** `registerDatabaseListeners()` logs sanitized runtime `error` / `disconnected` events without exposing URIs or credentials, `inspectUserDuplicates()` masks PII (`maskEmail`/`maskPhone`), list queries enforce bounded `.limit()` defaults (`maxLimit: 100`), and `cancelBooking` uses atomic `findOneAndUpdate` against confirmation/payment races. *(Note: Multi-document date-rebuild cascades remain sequential when running on standalone MongoDB without a replica set).*
 **Cloud Requirements (`SEC-017` — Manual Atlas Verification Needed):** Ensure MongoDB Atlas enforces TLS, least-privilege DB user RBAC, encrypted automated backups, and restricted IP allowlists in the Atlas Console before production deployment.
 
@@ -28,6 +28,7 @@
 | `safety_resources` | `SafetyResource.js` | `uniq_safety_slug`, `{ isActive: 1, priority: 1, title: 1 }`, `{ category: 1, region: 1 }` |
 | `audit_logs` | `AuditLog.js` | `{ createdAt: -1 }`, `{ actor: 1, createdAt: -1 }`, `{ targetModel: 1, targetId: 1 }` |
 | `providers` | `Provider.js` | `uniq_provider_code`, `{ isActive: 1, vertical: 1 }` |
+| `wishlist_items` | `WishlistItem.js` | `uniq_user_wishlist_item` (`{ user: 1, itemType: 1, targetId: 1 }` unique), `{ user: 1, createdAt: -1 }` |
 
 ---
 

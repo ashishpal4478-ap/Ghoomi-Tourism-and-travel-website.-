@@ -307,15 +307,25 @@ export const authApi = {
     clearTransientAuthStorage()
     return apiRequest<ApiSuccess>('/auth/logout', { method: 'POST', payload: {} })
   },
-  me: (options?: { bypassCache?: boolean }) => {
-    const bypass = Boolean(options?.bypassCache)
+  me: (optionsOrSignal?: AbortSignal | { bypassCache?: boolean; signal?: AbortSignal }) => {
+    const isSignal =
+      Boolean(optionsOrSignal && typeof optionsOrSignal === 'object' && 'aborted' in optionsOrSignal)
+    const optsObj =
+      optionsOrSignal && typeof optionsOrSignal === 'object' && !('aborted' in optionsOrSignal)
+        ? optionsOrSignal
+        : undefined
+    const signal =
+      optionsOrSignal && typeof optionsOrSignal === 'object' && 'aborted' in optionsOrSignal
+        ? optionsOrSignal
+        : optsObj?.signal
+    const bypass = isSignal ? true : Boolean(optsObj?.bypassCache || signal)
     if (!bypass && cachedMeResult && Date.now() < cachedMeResult.expiresAt) {
       return Promise.resolve(cachedMeResult.data)
     }
     if (!bypass && inFlightMePromise) {
       return inFlightMePromise
     }
-    const reqPromise = apiRequest<AuthResponse>('/auth/me', { method: 'GET' })
+    const reqPromise = apiRequest<AuthResponse>('/auth/me', { method: 'GET', signal })
       .then((res) => {
         cachedMeResult = { data: res, expiresAt: Date.now() + SESSION_DEDUPE_TTL_MS }
         return res
@@ -325,7 +335,9 @@ export const authApi = {
           inFlightMePromise = null
         }
       })
-    inFlightMePromise = reqPromise
+    if (!signal) {
+      inFlightMePromise = reqPromise
+    }
     return reqPromise
   },
   forgotPassword: (email: string) =>

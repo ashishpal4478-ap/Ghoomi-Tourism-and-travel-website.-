@@ -11,7 +11,7 @@ import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
 import { useGoogleAuth } from './use-google-auth'
 import { emailError, isMobileNumber, loginIdentifierError, normalizeLoginIdentifier } from './validation'
-import { authApi, AuthApiError, getPostLoginRoute } from '@/services/auth-api'
+import { authApi, AuthApiError, getPostLoginRoute, invalidateSessionCache } from '@/services/auth-api'
 
 const FIELDS = ['identifier', 'password'] as const
 type Values = Record<(typeof FIELDS)[number], string>
@@ -49,6 +49,7 @@ export function LoginForm({ active, onSwitch, className }: { active: boolean; on
     const oauthStatus = params.get('oauth')
     if (oauthStatus === 'success') {
       let active = true
+      invalidateSessionCache()
       authApi
         .me()
         .then((res) => {

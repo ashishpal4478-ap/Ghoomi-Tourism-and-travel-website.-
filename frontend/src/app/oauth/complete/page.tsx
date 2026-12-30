@@ -1,14 +1,18 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 export default function OAuthCompletePage() {
-  const [status, setStatus] = useState<'pending' | 'success' | 'error'>('pending')
+  const router = useRouter()
+  const [status, setStatus] = useState<'pending' | 'success' | 'mfa_required' | 'error'>('pending')
   const [message, setMessage] = useState('')
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const success = params.get('status') === 'success'
+    const rawStatus = params.get('status')
+    const resolvedStatus =
+      rawStatus === 'success' ? 'success' : rawStatus === 'mfa_required' ? 'mfa_required' : 'error'
     const rawMessage = params.get('message') || ''
     let decodedMessage = rawMessage
     if (rawMessage) {
@@ -19,20 +23,30 @@ export default function OAuthCompletePage() {
       }
     }
 
-    setStatus(success ? 'success' : 'error')
+    setStatus(resolvedStatus)
     setMessage(decodedMessage)
 
     if (window.opener) {
       window.opener.postMessage(
         {
           type: 'GHOOMI_GOOGLE_AUTH',
-          success,
+          success: resolvedStatus === 'success',
+          status: resolvedStatus,
           ...(decodedMessage ? { message: decodedMessage } : {}),
         },
         window.location.origin
       )
+      return
     }
-  }, [])
+
+    // Fallback when COOP or direct navigation severed window.opener
+    const fallbackUrl = new URL('/login', window.location.origin)
+    fallbackUrl.searchParams.set('oauth', resolvedStatus)
+    if (decodedMessage && resolvedStatus !== 'success') {
+      fallbackUrl.searchParams.set('message', decodedMessage)
+    }
+    router.replace(fallbackUrl.pathname + fallbackUrl.search)
+  }, [router])
 
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
@@ -44,7 +58,7 @@ export default function OAuthCompletePage() {
         <p className="mt-2 text-sm text-gray-500">
           {status === 'error'
             ? message || 'Unable to complete Google sign-in. You can close this window and try again.'
-            : 'You can close this window if it does not close automatically.'}
+            : 'Completing your sign-in session...'}
         </p>
 
         <button

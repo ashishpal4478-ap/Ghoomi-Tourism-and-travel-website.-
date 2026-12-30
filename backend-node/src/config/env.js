@@ -3,14 +3,23 @@ const path = require('path')
 const dotenv = require('dotenv')
 
 const envPath = path.resolve(__dirname, '../../.env')
-dotenv.config({ path: envPath })
+const dotenvResult = dotenv.config({ path: envPath })
+// Fill in any process env keys that exist in the shell only as empty/whitespace strings.
+if (dotenvResult && dotenvResult.parsed) {
+  for (const [k, v] of Object.entries(dotenvResult.parsed)) {
+    if (typeof process.env[k] !== 'string' || !process.env[k].trim()) {
+      process.env[k] = v
+    }
+  }
+}
 
 function readRawEnvLine(filePath, key) {
   try {
     if (!fs.existsSync(filePath)) return ''
     const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/)
     const prefix = `${key}=`
-    const line = lines.find((l) => l.startsWith(prefix))
+    const matches = lines.filter((l) => l.startsWith(prefix))
+    const line = matches.reverse().find((l) => l.slice(prefix.length).trim().length > 0) || matches[0]
     if (!line) return ''
     let val = line.slice(prefix.length).trim()
     if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {

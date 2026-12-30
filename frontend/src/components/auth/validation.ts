@@ -51,6 +51,12 @@ export function phoneError(value: string) {
   return undefined
 }
 
+export function mobileError(value: string) {
+  if (!value.trim()) return 'Mobile number is required'
+  if (!isMobileNumber(value)) return 'Enter a valid mobile number'
+  return undefined
+}
+
 export function normalizeMobileNumber(value: string) {
   const mobile = value.trim().replace(/[\s\-()]/g, '')
   if (!MOBILE_PATTERN.test(mobile)) {

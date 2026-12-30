@@ -1,7 +1,9 @@
-import { apiRequest, type ApiSuccess, type AuthUser, type UserPreferences } from './auth-api'
+import { apiRequest, authApi, invalidateSessionCache, type ApiSuccess, type AuthUser, type UserPreferences } from './auth-api'
+import { isProfileComplete } from '@/lib/auth-navigation'
 
 export type ProfileUpdateInput = {
   name?: string
+  username?: string
   email?: string
   phone?: string
   preferences?: Partial<UserPreferences>
@@ -10,6 +12,12 @@ export type ProfileUpdateInput = {
     businessType?: string
     city?: string
   }
+}
+
+export type ProfileCompletionInput = {
+  name?: string
+  username?: string
+  phone?: string
 }
 
 export type TravelPackage = {
@@ -305,8 +313,52 @@ export type AdminAuditLogRecord = {
 
 export const ghoomiApi = {
   getProfile: () => apiRequest<ApiSuccess & { user: AuthUser }>('/users/profile', { method: 'GET' }),
-  updateProfile: (input: ProfileUpdateInput) =>
-    apiRequest<ApiSuccess & { user: AuthUser }>('/users/profile', { method: 'PUT', payload: input }),
+  updateProfile: async (input: ProfileUpdateInput) => {
+    const res = await apiRequest<ApiSuccess & { user: AuthUser }>('/users/profile', {
+      method: 'PUT',
+      payload: input,
+    })
+    invalidateSessionCache()
+    return res
+  },
+  completeProfile: async (input: ProfileCompletionInput): Promise<AuthUser> => {
+    const { user: currentUser } = await authApi.me({ bypassCache: true })
+    if (currentUser.isActive !== true || currentUser.role !== 'USER') {
+      throw new Error('Your account is not authorized for this action.')
+    }
+
+    const payload: ProfileCompletionInput = {}
+    if (!currentUser.name?.trim() && input.name) {
+      payload.name = input.name.trim()
+    }
+    if (!currentUser.username?.trim() && input.username) {
+      payload.username = input.username.trim().toLowerCase()
+    }
+    if (!currentUser.phone?.trim() && input.phone) {
+      payload.phone = input.phone.trim()
+    }
+
+    if (Object.keys(payload).length > 0) {
+      await apiRequest<ApiSuccess & { user: AuthUser }>('/users/profile', {
+        method: 'PUT',
+        payload,
+      })
+      invalidateSessionCache()
+    }
+
+    const { user } = await authApi.me({ bypassCache: true })
+    if (user.id !== currentUser.id || user.isActive !== true || user.role !== 'USER') {
+      throw new Error('Your authenticated session could not be verified.')
+    }
+    if (!isProfileComplete(user)) {
+      throw new Error('Your profile is still incomplete. The server has not confirmed all required details.')
+    }
+    if (payload.username && user.username !== payload.username) {
+      throw new Error('The server did not confirm your selected username.')
+    }
+
+    return user
+  },
   requestEmailChangeChallenge: () =>
     apiRequest<ApiSuccess & { retryAfterSeconds?: number }>('/users/email/change-challenge', {
       method: 'POST',
@@ -368,7 +420,8 @@ export const ghoomiApi = {
   deleteEmergencyContact: (id: string) =>
     apiRequest<ApiSuccess>(`/users/emergency-contacts/${id}`, { method: 'DELETE' }),
 
-  getPackages: () => apiRequest<ApiSuccess & { packages: TravelPackage[] }>('/packages', { method: 'GET' }),
+  getPackages: (signal?: AbortSignal) =>
+    apiRequest<ApiSuccess & { packages: TravelPackage[] }>('/packages', { method: 'GET', signal }),
   getPackageBySlug: (slug: string) =>
     apiRequest<ApiSuccess & { package: TravelPackage }>(`/packages/${encodeURIComponent(slug)}`, { method: 'GET' }),
 
@@ -422,9 +475,9 @@ export const ghoomiApi = {
   getPlaceById: (id: string) =>
     apiRequest<ApiSuccess & { place: PlaceRecord }>(`/places/${encodeURIComponent(id)}`, { method: 'GET' }),
 
-  getTrips: (status?: TripStatus | '') => {
+  getTrips: (status?: TripStatus | '', signal?: AbortSignal) => {
     const qs = status ? `?status=${encodeURIComponent(status)}` : ''
-    return apiRequest<ApiSuccess & { trips: TripRecord[] }>(`/trips${qs}`, { method: 'GET' })
+    return apiRequest<ApiSuccess & { trips: TripRecord[] }>(`/trips${qs}`, { method: 'GET', signal })
   },
   createTrip: (input: {
     title: string
@@ -585,9 +638,13 @@ export const ghoomiApi = {
       payload: input,
     }),
 
-  getBookings: () => apiRequest<ApiSuccess & { bookings: BookingRecord[] }>('/bookings', { method: 'GET' }),
+  getBookings: (signal?: AbortSignal) =>
+    apiRequest<ApiSuccess & { bookings: BookingRecord[] }>('/bookings', { method: 'GET', signal }),
   createBooking: (input: CreateBookingInput) =>
-    apiRequest<ApiSuccess & { booking: BookingRecord }>('/bookings', { method: 'POST', payload: input }),
+    apiRequest<ApiSuccess & { booking: BookingRecord; idempotentReplay?: boolean }>('/bookings', {
+      method: 'POST',
+      payload: input,
+    }),
   cancelBooking: (id: string) =>
     apiRequest<ApiSuccess & { booking: BookingRecord }>(`/bookings/${id}/cancel`, { method: 'PATCH', payload: {} }),
 
@@ -600,8 +657,8 @@ export const ghoomiApi = {
   createReview: (input: CreateReviewInput) =>
     apiRequest<ApiSuccess & { review: ReviewRecord }>('/reviews', { method: 'POST', payload: input }),
 
-  getNotifications: () =>
-    apiRequest<ApiSuccess & { notifications: NotificationRecord[] }>('/notifications', { method: 'GET' }),
+  getNotifications: (signal?: AbortSignal) =>
+    apiRequest<ApiSuccess & { notifications: NotificationRecord[] }>('/notifications', { method: 'GET', signal }),
   markNotificationRead: (id: string) =>
     apiRequest<ApiSuccess>(`/notifications/${id}/read`, { method: 'PATCH', payload: {} }),
 

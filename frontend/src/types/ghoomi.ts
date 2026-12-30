@@ -18,6 +18,7 @@ export type {
   PlaceCategory,
   PlaceRecord,
   PlanMode,
+  ProfileCompletionInput,
   ProfileUpdateInput,
   ProviderRecord,
   ReviewRecord,

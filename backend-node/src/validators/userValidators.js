@@ -1,6 +1,6 @@
 const { z } = require('zod')
 const { normalizePhone } = require('../utils/normalize')
-const { strictString, emailSchema, phoneSchema, otpCodeSchema } = require('./common')
+const { strictString, emailSchema, usernameSchema, phoneSchema, otpCodeSchema } = require('./common')
 
 const optionalPhoneTransform = z
   .union([z.string(), z.null()])
@@ -8,6 +8,7 @@ const optionalPhoneTransform = z
 
 const updateProfileSchema = z.object({
   name: strictString(120).refine((v) => v.length >= 2).optional(),
+  username: usernameSchema.optional(),
   email: emailSchema.optional(),
   phone: optionalPhoneTransform
     .refine((val) => val === '' || Boolean(normalizePhone(val)), { message: 'Invalid mobile number.' })

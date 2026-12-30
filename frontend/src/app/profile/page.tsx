@@ -2,14 +2,15 @@
 
 import { Bell, Loader2, ShieldCheck, User } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { normalizeUsername, usernameError } from '@/components/auth/validation'
 import { AuthRequiredCard, FeedbackBanner, LoadingCard } from '@/components/common/FeedbackBanner'
 import { useToast } from '@/components/common/ToastProvider'
 import { GhoomiAppShell } from '@/components/layout/AppShell'
 import { SavedTravellersSection } from '@/components/profile/SavedTravellersSection'
 import { SecurityAndMfaSection } from '@/components/profile/SecurityAndMfaSection'
 import { TRAVEL_STYLE_OPTIONS } from '@/constants/travel'
-import type { AuthUser, UserPreferences } from '@/services/auth-api'
+import { invalidateSessionCache, type AuthUser, type UserPreferences } from '@/services/auth-api'
 import { ghoomiApi } from '@/services/ghoomi-api'
 import type { NotificationRecord } from '@/types'
 
@@ -17,6 +18,7 @@ export default function ProfilePage() {
   const { showToast } = useToast()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const savingLock = useRef(false)
   const [user, setUser] = useState<AuthUser | null>(null)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [authError, setAuthError] = useState<string | null>(null)
@@ -24,6 +26,7 @@ export default function ProfilePage() {
   const [status, setStatus] = useState<string | null>(null)
 
   const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [preferredCity, setPreferredCity] = useState('')
@@ -34,6 +37,7 @@ export default function ProfilePage() {
   const hydrateUser = (u: AuthUser) => {
     setUser(u)
     setName(u.name || '')
+    setUsername(u.username || '')
     setEmail(u.email || '')
     setPhone(u.phone || '')
     setPreferredCity(u.preferences?.preferredCity || '')
@@ -66,7 +70,7 @@ export default function ProfilePage() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (saving) return
+    if (savingLock.current || !user) return
     setError(null)
     setStatus(null)
     if (!name.trim() || !email.trim()) {
@@ -75,14 +79,28 @@ export default function ProfilePage() {
       showToast({ type: 'error', title: 'Check your details', message: msg })
       return
     }
+    const trimmedUsername = username.trim()
+    if (trimmedUsername) {
+      const unameErr = usernameError(trimmedUsername)
+      if (unameErr) {
+        setError(unameErr)
+        showToast({ type: 'error', title: 'Invalid username', message: unameErr })
+        return
+      }
+    }
+    savingLock.current = true
     setSaving(true)
 
     try {
       const trimmedPhone = phone.trim()
+      const normalizedUsername = trimmedUsername ? normalizeUsername(trimmedUsername) : ''
       const normalizedInputEmail = email.trim().toLowerCase()
       const currentEmail = (user?.email || '').trim().toLowerCase()
       const res = await ghoomiApi.updateProfile({
         name: name.trim(),
+        ...(normalizedUsername && normalizedUsername !== (user?.username || '')
+          ? { username: normalizedUsername }
+          : {}),
         ...(normalizedInputEmail && normalizedInputEmail !== currentEmail ? { email: normalizedInputEmail } : {}),
         ...(trimmedPhone ? { phone: trimmedPhone } : {}),
         preferences: {
@@ -92,8 +110,9 @@ export default function ProfilePage() {
           emergencyContactPhone: emergencyContactPhone.trim(),
         },
       })
+      invalidateSessionCache()
       hydrateUser(res.user)
-      const msg = res.message || 'Data updated successfully!'
+      const msg = 'Your profile changes have been saved.'
       setStatus(msg)
       showToast({ type: 'success', title: 'Profile updated', message: msg })
     } catch (err) {
@@ -101,6 +120,7 @@ export default function ProfilePage() {
       setError(msg)
       showToast({ type: 'error', title: 'Update failed', message: msg })
     } finally {
+      savingLock.current = false
       setSaving(false)
     }
   }
@@ -167,7 +187,8 @@ export default function ProfilePage() {
               )}
             </div>
 
-            <form noValidate onSubmit={handleSubmit} className="space-y-5">
+            <form noValidate onSubmit={handleSubmit} aria-busy={saving} className="space-y-5">
+              <fieldset disabled={saving} className="min-w-0 space-y-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-foreground">Full Name</span>
@@ -180,6 +201,25 @@ export default function ProfilePage() {
                       setError(null)
                       setStatus(null)
                     }}
+                    className="recovery-input text-sm"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-foreground">Username</span>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(e.target.value)
+                      setError(null)
+                      setStatus(null)
+                    }}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={20}
+                    placeholder="Choose a unique username (4-20 chars)"
                     className="recovery-input text-sm"
                   />
                 </label>
@@ -289,6 +329,7 @@ export default function ProfilePage() {
                 {saving && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
                 {saving ? 'Saving changes...' : 'Save Profile Changes'}
               </button>
+              </fieldset>
             </form>
           </section>
 

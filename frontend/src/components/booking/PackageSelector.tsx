@@ -5,9 +5,11 @@ import type { TravelPackage } from '@/types'
 
 export function PackageSelector({
   packages,
+  disabled = false,
   onSelect,
 }: {
   packages: TravelPackage[]
+  disabled?: boolean
   onSelect: (pkgId: string) => void
 }) {
   if (packages.length === 0) return null
@@ -37,8 +39,9 @@ export function PackageSelector({
               </span>
               <button
                 type="button"
+                disabled={disabled}
                 onClick={() => onSelect(pkg._id)}
-                className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-white"
+                className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-white disabled:opacity-50"
               >
                 Select Package
               </button>

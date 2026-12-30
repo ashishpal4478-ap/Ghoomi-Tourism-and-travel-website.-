@@ -251,13 +251,14 @@ test('Live MongoDB Atlas end-to-end suite (requires valid MONGODB_URI in backend
     assert.equal(loginB.status, 200)
     cookieB = loginB.headers['set-cookie']
 
+    const futureTravelDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const payload = {
       serviceName: 'Kashmir Alpine Escape',
       serviceCategory: 'holiday',
       customerName: 'Satyam Mishra Updated',
       customerEmail: emailA,
       customerPhone: phoneA,
-      travelDate: '2026-12-25',
+      travelDate: futureTravelDate,
       pickupLocation: 'Delhi',
       destination: 'Srinagar',
       travellerCount: 2,
@@ -273,12 +274,29 @@ test('Live MongoDB Atlas end-to-end suite (requires valid MONGODB_URI in backend
     assert.equal(created.body.message, 'Booking submitted successfully!')
     bookingId = created.body.booking._id
 
-    const dup = await request(app)
+    const replay = await request(app)
       .post('/api/v1/bookings')
       .set('Cookie', cookieA)
       .set('X-XSRF-TOKEN', xsrf(cookieA))
       .send(payload)
-    assert.equal(dup.status, 409)
+    assert.equal(replay.status, 200)
+    assert.equal(replay.body.idempotentReplay, true)
+    assert.equal(replay.body.booking._id, bookingId)
+
+    const mismatchKey = await request(app)
+      .post('/api/v1/bookings')
+      .set('Cookie', cookieA)
+      .set('X-XSRF-TOKEN', xsrf(cookieA))
+      .send({ ...payload, destination: 'Leh', travellerCount: 3 })
+    assert.equal(mismatchKey.status, 409)
+    assert.equal(mismatchKey.body.code, 'IDEMPOTENCY_KEY_MISMATCH')
+
+    const dupWithoutSameKey = await request(app)
+      .post('/api/v1/bookings')
+      .set('Cookie', cookieA)
+      .set('X-XSRF-TOKEN', xsrf(cookieA))
+      .send({ ...payload, idempotencyKey: `idem-other-${runId}` })
+    assert.equal(dupWithoutSameKey.status, 409)
 
     const crossRead = await request(app).get(`/api/v1/bookings/${bookingId}`).set('Cookie', cookieB)
     assert.equal(crossRead.status, 403)

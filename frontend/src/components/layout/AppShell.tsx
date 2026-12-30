@@ -19,8 +19,8 @@ import { useState, type ReactNode } from 'react'
 
 import { useToast } from '@/components/common/ToastProvider'
 import { useSessionUser } from '@/hooks/useSessionUser'
+import { LOGOUT_REDIRECT, signOut } from '@/lib/auth-session'
 import { cn } from '@/lib/utils'
-import { authApi } from '@/services/auth-api'
 
 const NAV_ITEMS = [
   { href: '/destinations', label: 'Destinations', icon: Compass },
@@ -48,12 +48,20 @@ export function GhoomiAppShell({
   const [loggingOut, setLoggingOut] = useState(false)
 
   const handleLogout = async () => {
+    if (loggingOut) return
     setLoggingOut(true)
     try {
-      await authApi.logout()
+      await signOut()
       setUser(null)
       showToast({ type: 'info', title: 'Signed out', message: 'Logged out successfully.' })
-      router.push('/login')
+      router.replace(LOGOUT_REDIRECT)
+      router.refresh()
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Logout failed',
+        message: err instanceof Error ? err.message : 'Unable to sign out. Please try again.',
+      })
     } finally {
       setLoggingOut(false)
     }

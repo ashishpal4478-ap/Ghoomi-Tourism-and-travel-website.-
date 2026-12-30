@@ -195,7 +195,21 @@ test('Production Hardening Integration Suite (Health, RequestId, Cache, Bounded 
   ])
   createdUsers.push(userDoc, otherDoc, adminDoc)
 
-  await t.test('1. Health live/ready endpoints, x-powered-by disabled, X-Request-Id echoed or regenerated, and public cache headers', async () => {
+  await t.test('1. Root /, /api/v1 index, health live/ready endpoints, x-powered-by disabled, X-Request-Id echoed or regenerated, and public cache headers', async () => {
+    const [rootRes, apiBaseRes, notFoundRes] = await Promise.all([
+      request(app).get('/'),
+      request(app).get('/api/v1'),
+      request(app).get('/api/v1/route-that-does-not-exist'),
+    ])
+    assert.equal(rootRes.status, 200)
+    assert.equal(rootRes.body.success, true)
+    assert.equal(rootRes.body.apiBase, '/api/v1')
+    assert.equal(apiBaseRes.status, 200)
+    assert.equal(apiBaseRes.body.success, true)
+    assert.equal(apiBaseRes.body.endpoints.auth, '/api/v1/auth')
+    assert.equal(notFoundRes.status, 404)
+    assert.equal(notFoundRes.body.message, 'API route not found.')
+
     const liveRes = await request(app)
       .get('/api/v1/health/live')
       .set('X-Request-Id', 'req_custom_trace_01')

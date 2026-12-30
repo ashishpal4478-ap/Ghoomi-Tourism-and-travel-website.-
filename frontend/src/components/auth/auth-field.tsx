@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 
 type AuthFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'placeholder'> & {
   label: string
-  icon: LucideIcon
+  icon?: LucideIcon
   error?: string
   valid?: boolean
   invalid?: boolean
@@ -68,7 +68,7 @@ export function AuthField({
           className={cn(
             'peer w-full border-0 border-b bg-transparent pt-4 text-foreground outline-none transition-[border-color] duration-300',
             large ? 'h-[50px] text-[15px]' : 'h-12 text-sm',
-            isPassword ? (large ? 'pr-16' : 'pr-14') : 'pr-8',
+            isPassword ? (large ? 'pr-16' : 'pr-14') : Icon || valid ? 'pr-8' : 'pr-0',
             'border-foreground/20 hover:border-foreground/35 focus:border-foreground/10',
             'data-[state=error]:border-destructive/60 data-[state=valid]:border-secondary/50',
             large && '[&:-webkit-autofill]:[-webkit-box-shadow:0_0_0_1000px_#f8fafc_inset]',
@@ -100,7 +100,7 @@ export function AuthField({
             isPassword ? (large ? 'right-10' : 'right-7') : 'right-0.5',
           )}
         >
-          {!isPassword && (
+          {!isPassword && Icon && (
             <Icon
               strokeWidth={1.8}
               className={cn(

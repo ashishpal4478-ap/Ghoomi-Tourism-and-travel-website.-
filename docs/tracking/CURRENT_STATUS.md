@@ -10,8 +10,8 @@
 | Check | Command | Result | Scope & Notes |
 |---|---|---|---|
 | **Frontend Typecheck** | `npm --prefix frontend run typecheck` | **PASS (`0` errors, exit `0`)** | Verified on Next.js `16.5.0` / TypeScript `5.7.3` |
-| **Frontend Production Build** | `npm --prefix frontend run build` | **PASS (`18` routes + `middleware.ts`, exit `0`)** | Security headers (`CSP`, `X-Frame-Options`, `HSTS`, `Referrer-Policy`, `Permissions-Policy`), `/dashboard`, `/profile`, `/trips`, `/admin` middleware guard, plus Destinations, Trips/Budget, Safety & Admin UI |
-| **Node Backend Suite** | `npm --prefix backend-node test` | **147/147 PASS (`0` failed, `0` skipped)** | 18 suites (`api`, `architecture-layers`, `catalog`, `dashboard`, `db-hardening`, `e2e-user-journeys`, `email-login`, `frontend-security-runtime`, `mobile-otp`, `oauth`, `phase5`, `production-readiness`, `security`, `security-remediation`, `signup-otp`, `trip`, `unit`, `username-identifier-auth`) against local MongoDB `ghoomi_db` + live `next start` runtime HTTP checks; SMTP, MSG91 SMS, Google OAuth HTTP mocked |
+| **Frontend Production Build** | `npm --prefix frontend run build` | **PASS (`19` routes + `Proxy (Middleware)`, exit `0`)** | Includes Pathak `ef9af04` 14 resilient dashboard states (`DashboardStates.tsx`), `AuthGuard` expiry/focus check, booking cancel confirmation modal, `/dashboard/preview` (dev-only `404` in prod), `CompleteProfileModal`, Security headers & middleware guard |
+| **Node Backend Suites** | `npm --prefix backend-node test` (`node --test tests/*.test.js` across all 21 `*.test.js` files) | **170/170 PASS (`0` failed, `0` skipped)** | 21 suites covering auth, OAuth, MFA, bookings + idempotent replay, catalog, trips, phase 5, wishlist CRUD/isolation, security, and live `next start` runtime checks against local `ghoomi_db` (`SYNC_INDEXES_ON_BOOT=false`); SMTP/SMS/OAuth HTTP mocked |
 | **Prod Dependency Audit** | `npm --prefix backend-node audit --omit=dev` & `frontend audit --omit=dev` | **0 vulnerabilities (both)** | `mongoose@^9.13.3`, `nodemailer@^10.6.5`, `zod@^4.6.7` upgraded in `backend-node/` (`SEC-004`) |
 
 ---

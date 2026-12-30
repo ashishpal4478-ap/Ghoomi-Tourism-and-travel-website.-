@@ -26,6 +26,7 @@ export type BookingFormState = {
 export function BookingForm({
   form,
   submitting,
+  disabled = false,
   error,
   status,
   onPatch,
@@ -37,6 +38,7 @@ export function BookingForm({
 }: {
   form: BookingFormState
   submitting: boolean
+  disabled?: boolean
   error: string | null
   status: string | null
   onPatch: (patch: Partial<BookingFormState>) => void
@@ -49,7 +51,8 @@ export function BookingForm({
   return (
     <section className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-3">
       <h2 className="mb-4 font-display text-lg font-bold text-foreground">New Booking Request</h2>
-      <form noValidate onSubmit={onSubmit} className="space-y-4">
+      <form noValidate onSubmit={onSubmit} aria-busy={submitting} className="space-y-4">
+        <fieldset disabled={submitting || disabled} className="min-w-0 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block sm:col-span-2">
             <span className="mb-1.5 block text-xs font-semibold text-foreground">Service / Package Name</span>
@@ -186,12 +189,13 @@ export function BookingForm({
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || disabled}
           className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_rgb(37_99_235/0.55)] transition hover:bg-primary/90 disabled:opacity-60"
         >
           {submitting && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
           {submitting ? 'Submitting booking...' : 'Submit Booking Request'}
         </button>
+        </fieldset>
       </form>
     </section>
   )

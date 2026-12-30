@@ -23,6 +23,7 @@ const tripRoutes = require('./routes/tripRoutes')
 const { router: safetyRoutes } = require('./routes/safetyRoutes')
 const adminRoutes = require('./routes/adminRoutes')
 const { router: providerRoutes } = require('./routes/providerRoutes')
+const wishlistRoutes = require('./routes/wishlistRoutes')
 
 function createApp() {
   const app = express()
@@ -57,6 +58,41 @@ function createApp() {
   app.use('/api/v1', csrfAndOriginGuard)
   app.use('/api/v1', apiLimiter)
 
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      success: true,
+      service: 'ghoomi-backend-node',
+      apiBase: '/api/v1',
+      healthUrl: '/api/v1/health',
+      message: 'Ghoomi API server is running. Use /api/v1 endpoints.',
+    })
+  })
+
+  app.get('/api/v1', (_req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'Ghoomi API v1 base endpoint.',
+      endpoints: {
+        health: '/api/v1/health',
+        auth: '/api/v1/auth',
+        users: '/api/v1/users',
+        bookings: '/api/v1/bookings',
+        contact: '/api/v1/contact',
+        reviews: '/api/v1/reviews',
+        packages: '/api/v1/packages',
+        notifications: '/api/v1/notifications',
+        payments: '/api/v1/payments',
+        trips: '/api/v1/trips',
+        safety: '/api/v1/safety',
+        providers: '/api/v1/providers',
+        destinations: '/api/v1/destinations',
+        places: '/api/v1/places',
+        wishlist: '/api/v1/wishlist',
+        admin: '/api/v1/admin',
+      },
+    })
+  })
+
   app.use('/api/v1/health', healthRoutes)
   app.use('/api/v1/auth', authRoutes)
   app.use('/api/v1/users', userRoutes)
@@ -70,6 +106,7 @@ function createApp() {
   app.use('/api/v1/safety', safetyRoutes)
   app.use('/api/v1/admin', adminLimiter, adminRoutes)
   app.use('/api/v1/providers', providerRoutes)
+  app.use('/api/v1/wishlist', wishlistRoutes)
   app.use('/api/v1', catalogRoutes)
 
   app.use((_req, res) => {

@@ -1990,3 +1990,477 @@
     transition: none;
   }
 }
+
+/* ==================================================
+   GHOOMI DASHBOARD — REUSABLE UI STATES
+   Loading, Empty, Error and Partial Loading
+   ================================================== */
+
+/* Shared State Panel */
+
+.statePanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  width: 100%;
+  padding: 32px 24px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e5eaf0;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+.stateIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  margin-bottom: 20px;
+  border-radius: 50%;
+  background: #eef4ff;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.stateTitle {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #172b4d;
+}
+
+.stateDescription {
+  max-width: 420px;
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #64748b;
+}
+
+
+/* Primary Action Button */
+
+.statePrimaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 11px 20px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #2563eb;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.statePrimaryButton:hover:not(:disabled) {
+  background: #1d4ed8;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.15);
+}
+
+.statePrimaryButton:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.statePrimaryButton:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+
+/* Error State */
+
+.stateErrorIcon {
+  background: #fff1f2;
+  color: #dc2626;
+}
+
+
+/* Dashboard Skeleton Layout */
+
+.stateDashboardSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+
+.stateSkeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.stateSkeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+
+/* Skeleton Containers */
+
+.stateSkeletonHero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  min-height: 170px;
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e5eaf0;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+.stateSkeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e5eaf0;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+
+
+/* Skeleton Placeholders */
+
+.stateSkeletonImage,
+.stateSkeletonTitle,
+.stateSkeletonLine,
+.stateSkeletonShort {
+  position: relative;
+  overflow: hidden;
+  background: #e8edf3;
+  border-radius: 6px;
+}
+
+.stateSkeletonImage {
+  width: 100%;
+  height: 145px;
+  border-radius: 10px;
+}
+
+.stateSkeletonTitle {
+  width: 65%;
+  height: 20px;
+}
+
+.stateSkeletonLine {
+  width: 100%;
+  height: 13px;
+}
+
+.stateSkeletonShort {
+  width: 42%;
+  height: 13px;
+}
+
+
+/* Skeleton Shimmer Animation */
+
+.stateSkeletonImage::after,
+.stateSkeletonTitle::after,
+.stateSkeletonLine::after,
+.stateSkeletonShort::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.65) 50%,
+      transparent 100%);
+  transform: translateX(-100%);
+  animation: ghoomiStateShimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes ghoomiStateShimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+
+/* Refreshing State */
+
+.stateRefreshIndicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+
+/* Spinner Animation */
+
+.stateSpin {
+  flex-shrink: 0;
+  animation: ghoomiStateSpin 1s linear infinite;
+}
+
+@keyframes ghoomiStateSpin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* Tablet Responsiveness */
+
+@media (max-width: 1024px) {
+  .stateSkeletonGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .statePanel {
+    padding: 28px 20px;
+  }
+}
+
+
+/* Mobile Responsiveness */
+
+@media (max-width: 640px) {
+  .stateSkeletonGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stateDashboardSkeleton {
+    gap: 16px;
+  }
+
+  .statePanel {
+    min-height: 240px;
+    padding: 24px 16px;
+    border-radius: 12px;
+  }
+
+  .stateIcon {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 16px;
+  }
+
+  .stateTitle {
+    font-size: 17px;
+  }
+
+  .stateDescription {
+    font-size: 13px;
+  }
+
+  .stateSkeletonHero {
+    min-height: 140px;
+    padding: 20px;
+  }
+
+  .stateSkeletonImage {
+    height: 130px;
+  }
+
+  .statePrimaryButton {
+    max-width: 100%;
+  }
+}
+
+
+/* Accessibility — Reduced Motion */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .stateSkeletonImage::after,
+  .stateSkeletonTitle::after,
+  .stateSkeletonLine::after,
+  .stateSkeletonShort::after,
+  .stateSpin {
+    animation: none;
+  }
+
+  .statePrimaryButton {
+    transition: none;
+  }
+}
+
+/* ==================================================
+   END — GHOOMI DASHBOARD UI STATES
+   ================================================== */
+/* ==========================================
+   PHASE C — AUTHENTICATION & USER STATES
+   ========================================== */
+
+.authStateCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  padding: 36px 28px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(8, 43, 76, 0.06);
+  box-sizing: border-box;
+}
+
+.authStateCard p {
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.authStateCard .stateIcon {
+  margin-bottom: 0;
+}
+
+.gate .authStateCard .statePrimaryButton,
+.root .statePrimaryButton {
+  color: #ffffff;
+}
+
+.profileStateBanner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 14px;
+}
+
+.profileStateIcon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.profileStateContent {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profileStateContent small {
+  display: block;
+  margin-top: 5px;
+  color: #92400e;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.onboardingPanel {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+}
+
+.onboardingHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.onboardingHeader h2 {
+  margin-bottom: 4px;
+}
+
+.onboardingActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .profileStateBanner {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .profileStateBanner .statePrimaryButton {
+    width: 100%;
+  }
+
+  .onboardingPanel {
+    padding: 16px;
+  }
+
+  .onboardingHeader {
+    flex-wrap: wrap;
+  }
+
+  .onboardingActions>* {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .authStateCard {
+    padding: 28px 20px;
+  }
+}
+
+/* Booking lifecycle states */
+.tag.bookingPending {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.tag.bookingConfirmed {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.tag.bookingCancelled {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.main .bookingStatusNote {
+  font-size: 12px;
+  color: #64748b;
+}

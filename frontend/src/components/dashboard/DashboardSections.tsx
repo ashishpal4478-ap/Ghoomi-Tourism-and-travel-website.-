@@ -26,6 +26,7 @@ import {
 import { PACKAGE_FILTER_CATEGORIES } from '@/constants/travel'
 import type { AuthUser, BookingRecord, NotificationRecord, TravelPackage, TripRecord } from '@/types'
 
+import { EmptyState, ErrorState, SectionSkeleton } from './DashboardStates'
 import { formatDashboardDate, formatInrCurrency, type DashboardData } from './dashboard-utils'
 import s from './dashboard.module.css'
 
@@ -175,6 +176,8 @@ export function DashboardTripsAndNotifications({
   marking,
   unread,
   onMarkAll,
+  onRetryTrips,
+  onRetryNotifications,
 }: {
   preview: boolean
   trips: DashboardData<TripRecord>
@@ -182,10 +185,23 @@ export function DashboardTripsAndNotifications({
   marking: boolean
   unread: number | null
   onMarkAll: () => void
+  onRetryTrips?: () => void
+  onRetryNotifications?: () => void
 }) {
   return (
     <div className={s.split}>
       <section id="trips">
+        {!preview && trips.refreshing && <p role="status">Refreshing trips…</p>}
+        {!preview && trips.state === 'ready' && trips.refreshError && (
+          <div role="alert" className={s.error}>
+            {trips.refreshError} Showing last loaded data.{' '}
+            {onRetryTrips && (
+              <button className={s.textButton} onClick={onRetryTrips}>
+                Retry
+              </button>
+            )}
+          </div>
+        )}
         <div className={s.sectionTitle}>
           <h2>My Trips</h2>
           <Link href="/trips">Open Trip Planner</Link>
@@ -202,23 +218,21 @@ export function DashboardTripsAndNotifications({
             </Link>
           </DashboardNotice>
         ) : trips.state === 'loading' ? (
-          <DashboardNotice>Loading saved trips…</DashboardNotice>
+          <SectionSkeleton count={2} variant="list" />
         ) : trips.state === 'error' ? (
-          <DashboardNotice>Trips unavailable. Try refreshing.</DashboardNotice>
+          <ErrorState
+            title="Trips unavailable"
+            description={trips.refreshError || 'Unable to load trips. Please retry.'}
+            onRetry={onRetryTrips || (() => {})}
+          />
         ) : trips.items.length === 0 ? (
-          <DashboardNotice>
-            <Luggage size={32} />
-            <strong>No saved trips yet</strong>
-            <p>Explore Indian destinations or scaffold your first day-by-day trip itinerary.</p>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <Link href="/trips">
-                Create Trip <ArrowRight size={15} />
-              </Link>
-              <Link href="/destinations">
-                Explore Destinations <ArrowRight size={15} />
-              </Link>
-            </div>
-          </DashboardNotice>
+          <EmptyState
+            kind="trips"
+            title="No saved trips yet"
+            description="Explore Indian destinations or scaffold your first day-by-day trip itinerary."
+            actionLabel="Create Trip"
+            actionHref="/trips"
+          />
         ) : (
           <div className={s.panel}>
             {trips.items.slice(0, 3).map((tr) => (
@@ -244,6 +258,17 @@ export function DashboardTripsAndNotifications({
       </section>
 
       <section id="notifications">
+        {!preview && notifications.refreshing && <p role="status">Refreshing notifications…</p>}
+        {!preview && notifications.state === 'ready' && notifications.refreshError && (
+          <div role="alert" className={s.error}>
+            {notifications.refreshError} Showing last loaded data.{' '}
+            {onRetryNotifications && (
+              <button className={s.textButton} onClick={onRetryNotifications}>
+                Retry
+              </button>
+            )}
+          </div>
+        )}
         <div className={s.sectionTitle}>
           <h2>Notifications</h2>
           <button
@@ -263,15 +288,19 @@ export function DashboardTripsAndNotifications({
               <p>Sign in to view booking updates, travel alerts and important notifications.</p>
             </DashboardNotice>
           ) : notifications.state === 'loading' ? (
-            <DashboardNotice>Loading notifications…</DashboardNotice>
+            <SectionSkeleton count={3} variant="list" />
           ) : notifications.state === 'error' ? (
-            <DashboardNotice>Notifications unavailable. Try refreshing.</DashboardNotice>
+            <ErrorState
+              title="Notifications unavailable"
+              description={notifications.refreshError || 'Unable to load notifications. Please retry.'}
+              onRetry={onRetryNotifications || (() => {})}
+            />
           ) : notifications.items.length === 0 ? (
-            <DashboardNotice>
-              <Bell size={30} />
-              <strong>You&apos;re all caught up!</strong>
-              <p>New travel updates and notifications will appear here.</p>
-            </DashboardNotice>
+            <EmptyState
+              kind="notifications"
+              title="You're all caught up!"
+              description="New travel updates and important notifications will appear here."
+            />
           ) : (
             notifications.items.slice(0, 5).map((n) => (
               <div className={s.notification} key={n._id}>
@@ -297,12 +326,25 @@ export function DashboardTripsAndNotifications({
 export function DashboardBookingsSection({
   preview,
   bookings,
+  onRetry,
 }: {
   preview: boolean
   bookings: DashboardData<BookingRecord>
+  onRetry?: () => void
 }) {
   return (
     <section id="bookings">
+      {!preview && bookings.refreshing && <p role="status">Refreshing bookings…</p>}
+      {!preview && bookings.state === 'ready' && bookings.refreshError && (
+        <div role="alert" className={s.error}>
+          {bookings.refreshError} Showing last loaded data.{' '}
+          {onRetry && (
+            <button className={s.textButton} onClick={onRetry}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
       <div className={s.sectionTitle}>
         <h2>My Bookings</h2>
         <Link href="/bookings">View all bookings</Link>
@@ -315,24 +357,44 @@ export function DashboardBookingsSection({
           <p>Sign in to view and manage your travel bookings.</p>
         </DashboardNotice>
       ) : bookings.state === 'loading' ? (
-        <DashboardNotice>Loading bookings…</DashboardNotice>
+        <SectionSkeleton count={3} variant="card" />
       ) : bookings.state === 'error' ? (
-        <DashboardNotice>Bookings unavailable. Try refreshing.</DashboardNotice>
+        <ErrorState
+          title="Bookings unavailable"
+          description={bookings.refreshError || 'Unable to load bookings. Please retry.'}
+          onRetry={onRetry || (() => {})}
+        />
       ) : bookings.items.length === 0 ? (
-        <DashboardNotice>
-          <Ticket size={32} />
-          <strong>No bookings yet</strong>
-          <p>Your upcoming travel reservations and booking details will appear here.</p>
-          <Link href="/bookings">
-            Explore Booking Options
-            <ArrowRight size={15} />
-          </Link>
-        </DashboardNotice>
+        <EmptyState
+          kind="bookings"
+          title="No bookings yet"
+          description="Your upcoming travel reservations and booking details will appear here."
+          actionLabel="Explore Booking Options"
+          actionHref="/bookings"
+        />
       ) : (
         <div className={s.cards}>
           {bookings.items.slice(0, 3).map((b) => (
             <article className={s.card} key={b._id}>
-              <span className={s.tag}>{b.status.replace(/_/g, ' ')}</span>
+              <span
+                className={`${s.tag} ${
+                  b.status === 'PENDING_REVIEW'
+                    ? s.bookingPending
+                    : b.status === 'CONFIRMED_BY_PROVIDER'
+                      ? s.bookingConfirmed
+                      : b.status === 'CANCELLED'
+                        ? s.bookingCancelled
+                        : ''
+                }`}
+              >
+                {b.status === 'PENDING_REVIEW'
+                  ? 'Pending Confirmation'
+                  : b.status === 'CONFIRMED_BY_PROVIDER'
+                    ? 'Confirmed'
+                    : b.status === 'CANCELLED'
+                      ? 'Cancelled'
+                      : 'Unknown status'}
+              </span>
               <h3>{b.serviceName}</h3>
               <p>
                 {b.destination} · {formatDashboardDate(b.travelDate)}
@@ -340,8 +402,27 @@ export function DashboardBookingsSection({
               <small>
                 {b.bookingCode} · {b.travellerCount} traveller(s)
               </small>
+              <small>
+                Payment:{' '}
+                {b.paymentStatus === 'VERIFIED_PAID'
+                  ? 'Verified paid'
+                  : b.paymentStatus === 'UNPAID'
+                    ? 'Unpaid'
+                    : b.paymentStatus === 'FAILED'
+                      ? 'Failed'
+                      : 'Unknown'}
+              </small>
+              <p className={s.bookingStatusNote}>
+                {b.status === 'PENDING_REVIEW'
+                  ? 'Awaiting provider confirmation.'
+                  : b.status === 'CANCELLED'
+                    ? 'This booking is cancelled. Refund status is not available.'
+                    : b.status === 'CONFIRMED_BY_PROVIDER'
+                      ? 'Confirmed by the provider.'
+                      : 'Booking status could not be identified.'}
+              </p>
               <Link href="/bookings">
-                Manage booking
+                {b.status === 'CANCELLED' ? 'View booking details' : 'Manage booking'}
                 <ArrowRight size={15} />
               </Link>
             </article>
@@ -359,6 +440,7 @@ export function DashboardPackagesSection({
   category,
   setCategory,
   onClearFilters,
+  onRetry,
 }: {
   preview: boolean
   packages: DashboardData<TravelPackage>
@@ -366,9 +448,21 @@ export function DashboardPackagesSection({
   category: string
   setCategory: (category: string) => void
   onClearFilters: () => void
+  onRetry?: () => void
 }) {
   return (
     <section id="packages">
+      {!preview && packages.refreshing && <p role="status">Refreshing packages…</p>}
+      {!preview && packages.state === 'ready' && packages.refreshError && (
+        <div role="alert" className={s.error}>
+          {packages.refreshError} Showing last loaded data.{' '}
+          {onRetry && (
+            <button className={s.textButton} onClick={onRetry}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
       <div className={s.sectionTitle}>
         <div>
           <h2>Member Deals & Picks</h2>
@@ -402,11 +496,25 @@ export function DashboardPackagesSection({
           </p>
         </DashboardNotice>
       ) : packages.state === 'loading' ? (
-        <DashboardNotice>Loading packages…</DashboardNotice>
+        <SectionSkeleton count={3} variant="card" />
       ) : packages.state === 'error' ? (
-        <DashboardNotice>Travel packages unavailable. Try refreshing.</DashboardNotice>
+        <ErrorState
+          title="Packages unavailable"
+          description={packages.refreshError || 'Unable to load packages. Please retry.'}
+          onRetry={onRetry || (() => {})}
+        />
+      ) : packages.items.length === 0 ? (
+        <EmptyState
+          kind="packages"
+          title="No packages available yet"
+          description="Available travel packages will appear here when they are added."
+        />
       ) : shown.length === 0 ? (
-        <DashboardNotice>No matching packages.</DashboardNotice>
+        <EmptyState
+          kind="packages"
+          title="No matching packages"
+          description="Try searching for another destination or change your selected filters."
+        />
       ) : (
         <div className={s.cards}>
           {shown.map((p) => (

@@ -107,6 +107,7 @@ async function syncAllIndexesSafely(extraModels = []) {
   const { SafetyResource } = require('../models/SafetyResource')
   const AuditLog = require('../models/AuditLog')
   const { Provider } = require('../models/Provider')
+  const { WishlistItem } = require('../models/WishlistItem')
 
   const duplicates = await inspectUserDuplicates()
   if (duplicates.hasUserDuplicates) {
@@ -148,6 +149,8 @@ async function syncAllIndexesSafely(extraModels = []) {
     SafetyResource,
     AuditLog,
     Provider,
+    WishlistItem,
+    ...extraModels,
     ...extraModels,
   ].filter((model) => model && !skippedModels.has(model))
 
@@ -169,6 +172,7 @@ async function connectToDatabase(uriOverride) {
     await mongoose.connect(uri, {
       dbName: env.dbName,
       autoIndex: false,
+      autoCreate: false,
       maxPoolSize: 20,
       minPoolSize: 2,
       serverSelectionTimeoutMS: 8000,

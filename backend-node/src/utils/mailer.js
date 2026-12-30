@@ -1,3 +1,4 @@
+const crypto = require('crypto')
 const nodemailer = require('nodemailer')
 const env = require('../config/env')
 
@@ -20,14 +21,23 @@ function getTransporter() {
     host: env.smtp.host,
     port: env.smtp.port,
     secure: env.smtp.secure,
-    connectionTimeout: 5000,
-    greetingTimeout: 5000,
-    socketTimeout: 5000,
+    requireTLS: !env.smtp.secure && env.smtp.port === 587,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     auth: {
       user: env.smtp.user,
       pass: env.smtp.pass,
     },
   })
+}
+
+async function verifySmtpConnection() {
+  const transporter = getTransporter()
+  if (!transporter || typeof transporter.verify !== 'function') {
+    return false
+  }
+  return transporter.verify()
 }
 
 function maskEmail(email) {
@@ -137,8 +147,7 @@ function buildOtpPlainTextBody({ otp, name, expirationMinutes = 10, purpose = 'p
     tpl.ignoreNotice,
     '',
     'Best regards,',
-    'The Ghoomi Team',
-    'https://ghoomi.com',
+    'The Ghoomi Travel Team',
   ].join('\n')
 }
 
@@ -206,20 +215,44 @@ async function dispatchOtpEmail({ to, otp, name, expirationMinutes = 10, purpose
   }
 
   const tpl = OTP_TEMPLATES[purpose] || OTP_TEMPLATES.password_reset
-  const fromHeader = env.smtp.from.includes('<') ? env.smtp.from : `Ghoomi Travel <${env.smtp.from}>`
+  const envelopeFrom = (env.smtp.user || env.smtp.from || 'no-reply@ghoomi.example').trim()
+  const configuredFrom = (env.smtp.from || envelopeFrom).trim()
+  const fromHeader = configuredFrom.includes('<') ? configuredFrom : `Ghoomi Travel <${configuredFrom}>`
+  const senderDomain = (envelopeFrom.split('@')[1] || 'ghoomi.example').replace(/[^a-zA-Z0-9.-]/g, '')
+  const entityRefId = crypto.randomUUID()
+  const messageId = `<${entityRefId}@${senderDomain}>`
   const text = buildOtpPlainTextBody({ otp, name, expirationMinutes, purpose })
   const html = buildOtpHtmlBody({ otp, name, expirationMinutes, purpose })
 
   try {
     const info = await transporter.sendMail({
       from: fromHeader,
+      replyTo: configuredFrom,
       to,
       subject: tpl.subject,
       text,
       html,
+      messageId,
+      envelope: {
+        from: envelopeFrom,
+        to,
+      },
+      headers: {
+        // Prevent Gmail/Google Workspace from grouping separate OTP codes into trashed/archived threads.
+        'X-Entity-Ref-ID': entityRefId,
+        'Auto-Submitted': 'auto-generated',
+      },
     })
     if (env.nodeEnv !== 'test') {
-      console.info(`[MAIL] ${tpl.logLabel} dispatched to: ${maskEmail(to)}`)
+      console.info(`[MAIL] ${tpl.logLabel} accepted by SMTP relay (not guaranteed inbox placement):`, {
+        recipient: maskEmail(to),
+        queuedBySmtp: Boolean(Array.isArray(info?.accepted) && info.accepted.length > 0),
+        acceptedCount: Array.isArray(info?.accepted) ? info.accepted.length : 0,
+        rejectedCount: Array.isArray(info?.rejected) ? info.rejected.length : 0,
+        response: info?.response || '',
+        messageId: info?.messageId || messageId,
+        entityRefId,
+      })
     }
     return info
   } catch (err) {
@@ -254,6 +287,7 @@ function sendEmailChangeStepUpOtpEmail({ to, otp, name, expirationMinutes = 10 }
 
 module.exports = {
   isSmtpConfigured,
+  verifySmtpConnection,
   sendOtpEmail,
   sendSignupOtpEmail,
   sendEmailLoginOtpEmail,

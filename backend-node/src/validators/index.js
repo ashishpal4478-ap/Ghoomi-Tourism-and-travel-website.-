@@ -4,4 +4,5 @@ module.exports = {
   ...require('./bookingValidators'),
   ...require('./tripValidators'),
   ...require('./adminValidators'),
+  ...require('./wishlistValidators'),
 }

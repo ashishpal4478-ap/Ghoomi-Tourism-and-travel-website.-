@@ -28,6 +28,10 @@ test('Frontend EmailLoginModal, OAuth popup hook, and auth-api endpoints are saf
     path.resolve(__dirname, '../../frontend/src/components/auth/use-google-auth.ts'),
     'utf8'
   )
+  const loginFormSrc = fs.readFileSync(
+    path.resolve(__dirname, '../../frontend/src/components/auth/login-form.tsx'),
+    'utf8'
+  )
   const completePageSrc = fs.readFileSync(
     path.resolve(__dirname, '../../frontend/src/app/oauth/complete/page.tsx'),
     'utf8'
@@ -42,7 +46,7 @@ test('Frontend EmailLoginModal, OAuth popup hook, and auth-api endpoints are saf
   assert.ok(modalSrc.includes('authApi.sendLoginOtp'))
   assert.ok(modalSrc.includes('authApi.verifyLoginOtp'))
   assert.ok(modalSrc.includes('authApi.me()'))
-  assert.ok(popupHookSrc.includes('getPostLoginRoute('))
+  assert.ok(loginFormSrc.includes('getPostLoginRoute('))
   assert.ok(popupHookSrc.includes('authApi.startGoogleAuth()'))
   assert.ok(completePageSrc.includes('GHOOMI_GOOGLE_AUTH'))
 })

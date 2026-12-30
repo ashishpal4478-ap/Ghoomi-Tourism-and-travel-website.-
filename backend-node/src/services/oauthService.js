@@ -85,17 +85,19 @@ function buildGoogleAuthorizationUrl({ state, configOverride = null }) {
 
 function buildFrontendRedirectUrl({ status, message = '', mode = 'redirect', configOverride = null }) {
   const cfg = getOAuthConfig(configOverride)
+  const resolvedStatus =
+    status === 'success' ? 'success' : status === 'mfa_required' ? 'mfa_required' : 'error'
   if (mode === 'popup') {
     const popupTarget = new URL('/oauth/complete', cfg.frontendRedirectUri)
-    popupTarget.searchParams.set('status', status === 'success' ? 'success' : 'error')
-    if (status === 'error' && message) {
+    popupTarget.searchParams.set('status', resolvedStatus)
+    if (resolvedStatus !== 'success' && message) {
       popupTarget.searchParams.set('message', message)
     }
     return popupTarget.toString()
   }
   const target = new URL(cfg.frontendRedirectUri)
-  target.searchParams.set('oauth', status)
-  if (status === 'error' && message) {
+  target.searchParams.set('oauth', resolvedStatus)
+  if (resolvedStatus !== 'success' && message) {
     target.searchParams.set('message', message)
   }
   return target.toString()

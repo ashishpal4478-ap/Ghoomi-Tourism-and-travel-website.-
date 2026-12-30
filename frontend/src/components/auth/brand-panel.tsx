@@ -297,7 +297,7 @@ export function BrandPanel({
         <div className="brand-intro absolute inset-0">
           <div
             data-mode={mode}
-            className="brand-media absolute inset-y-0 left-[-25%] w-[150%]"
+            className="brand-media absolute inset-y-0 left-[-25%] h-full w-[150%]"
           >
             <Image
               src={backgroundImage}
@@ -310,6 +310,7 @@ export function BrandPanel({
               }
               fill
               priority
+              unoptimized
               sizes="1560px"
               className={cn(
                 'object-cover',
@@ -360,6 +361,7 @@ export function MobileBrandHeader({
         alt="GHOOMI travel landscape"
         fill
         priority
+        unoptimized
         sizes="100vw"
         className="object-cover object-center"
       />

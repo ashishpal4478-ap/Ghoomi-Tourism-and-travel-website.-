@@ -9,7 +9,6 @@ import { CATEGORIES, CategoryPicker, type CategoryId } from './category-picker'
 import {
   Collapsible,
   Divider,
-  EmailButton,
   FormAlert,
   FormShell,
   FormStatus,
@@ -21,6 +20,7 @@ import { PasswordStrength } from './password-strength'
 import { RoleSelector, type Role } from './role-selector'
 import { useToast } from '@/components/ghoomi/toast-provider'
 import { useFormState } from './use-form-state'
+import { useGoogleAuth } from './use-google-auth'
 import { emailError, normalizeUsername, passwordError, phoneError, usernameError } from './validation'
 import { authApi, AuthApiError, getPostLoginRoute } from '@/services/auth-api'
 
@@ -87,10 +87,22 @@ export function SignupForm({
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [socialPending, setSocialPending] = useState(false)
 
   const form = useFormState(FIELDS, validate, () => {
     setStatus(null)
     setError(null)
+  })
+
+  const s = (i: number) => staggerStyle(i, -1)
+  const isAdmin = role === 'admin'
+  const authBusy = pending || socialPending
+  const handleGoogle = useGoogleAuth({
+    active: active && !isAdmin,
+    pending: authBusy,
+    setPending: setSocialPending,
+    setError,
+    setStatus,
   })
 
   const strengthId = useId()
@@ -134,8 +146,6 @@ export function SignupForm({
           ? 'Checking username availability...'
           : 'Will be checked during registration.'
 
-  const s = (i: number) => staggerStyle(i, -1)
-  const isAdmin = role === 'admin'
   const selectedCategory = categories[0] ?? null
   const fields = selectedCategory ? getBusinessFields(selectedCategory) : null
   const categoryTitle = CATEGORIES.find(
@@ -207,6 +217,7 @@ export function SignupForm({
 
     if (!form.submit()) {
       showToast({ type: 'error', title: 'Check your details', message: 'Invalid information. Please check your details.' })
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus())
       if (isAdmin) {
         setSlideDirection('back')
         setAdminStep('account')
@@ -297,51 +308,50 @@ export function SignupForm({
     }
   }
 
-  const handleGoogle = async () => {
-    if (pending) return
-
-    setPending(true)
-    setError(null)
-
-    try {
-      await authApi.startGoogleAuth()
-    } catch (e) {
-      const msg =
-        e instanceof Error
-          ? e.message
-          : 'Google authentication is unavailable.'
-      setError(msg)
-      showToast({ type: 'error', title: 'Google Sign-In', message: msg })
-      setPending(false)
-    }
-  }
-
   return (
     <FormShell active={active} className={className}>
-      <div className="mb-4 flex flex-col gap-2">
-        <h2
-          className="stagger-item font-display text-3xl font-bold text-foreground"
-          style={s(0)}
-        >
-          Create your account
-        </h2>
-
-        <div className="stagger-item overflow-hidden" style={s(1)}>
-          <p
-            key={role}
-            className="mode-swap text-sm text-muted-foreground"
-            style={swapDir}
+      <div
+        className="
+          ghoomi-signup-glass
+          relative
+          w-full
+          rounded-[22px]
+          border
+          border-slate-300/60
+          bg-gradient-to-br
+          from-white/75
+          via-slate-50/40
+          to-blue-50/30
+          p-4
+          sm:p-5
+          backdrop-blur-2xl
+          shadow-[0_8px_32px_rgba(15,23,42,0.08),inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_3px_rgba(148,163,184,0.12)]
+        "
+      >
+        <div className="mb-4 flex flex-col gap-2">
+          <h2
+            className="stagger-item font-display text-[26px] font-bold text-foreground"
+            style={s(0)}
           >
-            {isAdmin
-              ? 'Request a business partnership and welcome travellers.'
-              : 'Start planning better journeys with Ghoomi.'}
-          </p>
-        </div>
-      </div>
+            Create your account
+          </h2>
 
-      <div className="stagger-item mb-3" style={s(2)}>
-        <RoleSelector value={role} onChange={changeRole} />
-      </div>
+          <div className="stagger-item overflow-hidden" style={s(1)}>
+            <p
+              key={role}
+              className="mode-swap text-sm text-muted-foreground"
+              style={swapDir}
+            >
+              {isAdmin
+                ? 'Request a business partnership and welcome travellers.'
+                : 'Start planning better journeys with Ghoomi.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="stagger-item mb-3" style={s(2)}>
+          <RoleSelector value={role} onChange={changeRole} />
+        </div>
 
       {/* STEP 1 — BUSINESS CATEGORY */}
       {isAdmin && adminStep === 'category' && (
@@ -553,33 +563,9 @@ export function SignupForm({
           ) : (
             <div className="mt-2 flex flex-col gap-3">
               <div className="stagger-item" style={s(7)}>
-                <PrimaryButton loading={pending}>
+                <PrimaryButton loading={authBusy}>
                   Create Account
                 </PrimaryButton>
-              </div>
-
-              <div className="stagger-item" style={s(8)}>
-                <Divider />
-              </div>
-
-              <div className="stagger-item" style={s(9)}>
-                <GoogleButton
-                  disabled={pending}
-                  onClick={handleGoogle}
-                />
-              </div>
-
-              <div className="stagger-item" style={s(10)}>
-                <EmailButton
-                  disabled={pending}
-                  onClick={() => {
-                    setError(null)
-                    const emailInput = formRef.current?.querySelector<HTMLInputElement>('input[name="email"]')
-                    emailInput?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                    emailInput?.focus({ preventScroll: true })
-                    setStatus('Complete your email, phone and password above to create an account.')
-                  }}
-                />
               </div>
             </div>
           )}
@@ -589,19 +575,28 @@ export function SignupForm({
         </form>
       )}
 
+      {!isAdmin && (
+        <div className="stagger-item mt-4 flex flex-col gap-3" style={s(9)}>
+          <Divider />
+          <GoogleButton disabled={authBusy} onClick={handleGoogle} />
+        </div>
+      )}
+
       <p
-        className="stagger-item mt-2 text-center text-sm text-muted-foreground"
+        className="stagger-item mt-3 text-center text-sm text-muted-foreground"
         style={s(11)}
       >
         {'Already have an account? '}
         <button
           type="button"
           onClick={onSwitch}
+          disabled={authBusy}
           className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:underline"
         >
           Login
         </button>
       </p>
+      </div>
     </FormShell>
   )
 }
